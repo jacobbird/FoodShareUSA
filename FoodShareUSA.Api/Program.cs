@@ -2,15 +2,62 @@ using FoodShareUSA.Api.Models;
 using FoodShareUSA.Api.Data;
 using FoodShareUSA.Api.Repositories;
 using FoodShareUSA.Api.Services;
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
+var signingKey = builder.Configuration["Auth:SigningKey"] ?? "FoodShareUSA-Dev-Only-Replace-With-Strong-Key-12345";
+var issuer = builder.Configuration["Auth:Issuer"] ?? "FoodShareUSA.Api";
+var audience = builder.Configuration["Auth:Audience"] ?? "FoodShareUSA.Client";
+
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("Orders")
         ?? "Data Source=foodshareusa.db"));
+
+builder.Services
+    .AddIdentityCore<ApplicationUser>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        options.SignIn.RequireConfirmedEmail = false;
+    })
+    .AddRoles<IdentityRole>()
+    .AddSignInManager()
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddDefaultTokenProviders();
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = issuer,
+            ValidAudience = audience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey))
+        };
+    });
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("CustomerPolicy", policy =>
+        policy.RequireAuthenticatedUser().RequireRole("User", "Admin"));
+
+    options.AddPolicy("StaffPolicy", policy =>
+        policy.RequireAuthenticatedUser().RequireRole("Restaurant", "Driver", "Admin"));
+});
+
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddScoped<IPaymentService, PaymentService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IProfileService, ProfileService>();
 var app = builder.Build();
 
 await using (var scope = app.Services.CreateAsyncScope())
@@ -20,11 +67,118 @@ await using (var scope = app.Services.CreateAsyncScope())
 
 app.MapGet("/", () => Results.Ok(new { service = "FoodShareUSA API" }));
 
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapPost("/api/auth/register", async (RegisterRequest request, IAuthService authService, CancellationToken cancellationToken) =>
+{
+    var result = await authService.RegisterAsync(request, cancellationToken);
+    if (!result.Succeeded)
+    {
+        return Results.BadRequest(new { errors = result.Errors });
+    }
+
+    return Results.Ok(new RegisterResponse(result.UserId, result.Email, result.ConfirmationToken));
+});
+
+app.MapPost("/api/auth/login", async (LoginRequest request, IAuthService authService, CancellationToken cancellationToken) =>
+{
+    var auth = await authService.LoginAsync(request, cancellationToken);
+    return auth is null ? Results.Unauthorized() : Results.Ok(auth);
+});
+
+app.MapPost("/api/auth/refresh", async (RefreshRequest request, IAuthService authService, CancellationToken cancellationToken) =>
+{
+    var auth = await authService.RefreshAsync(request.RefreshToken, cancellationToken);
+    return auth is null ? Results.Unauthorized() : Results.Ok(auth);
+});
+
+app.MapPost("/api/auth/logout", async (LogoutRequest request, IAuthService authService, CancellationToken cancellationToken) =>
+{
+    var revoked = await authService.LogoutAsync(request.RefreshToken, cancellationToken);
+    return revoked ? Results.Ok(new { message = "Logged out." }) : Results.NotFound(new { error = "Refresh token not found or already revoked." });
+});
+
+app.MapPost("/api/auth/confirm-email", async (ConfirmEmailRequest request, IAuthService authService) =>
+{
+    var confirmed = await authService.ConfirmEmailAsync(request.UserId, request.Token);
+    return confirmed ? Results.Ok(new { message = "Email confirmed." }) : Results.BadRequest(new { error = "Email confirmation failed." });
+});
+
+app.MapGet("/api/profile", async (HttpContext httpContext, IProfileService profileService) =>
+{
+    var userId = httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    if (string.IsNullOrWhiteSpace(userId))
+    {
+        return Results.Unauthorized();
+    }
+
+    var profile = await profileService.GetAsync(userId);
+    return profile is null ? Results.NotFound() : Results.Ok(profile);
+}).RequireAuthorization();
+
+app.MapPut("/api/profile", async (HttpContext httpContext, UpdateProfileRequest request, IProfileService profileService) =>
+{
+    var userId = httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    if (string.IsNullOrWhiteSpace(userId))
+    {
+        return Results.Unauthorized();
+    }
+
+    var profile = await profileService.UpdateAsync(userId, request);
+    return profile is null ? Results.NotFound() : Results.Ok(profile);
+}).RequireAuthorization();
+
+app.MapPost("/api/profile/avatar", async (HttpContext httpContext, IProfileService profileService) =>
+{
+    var userId = httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    if (string.IsNullOrWhiteSpace(userId))
+    {
+        return Results.Unauthorized();
+    }
+
+    if (!httpContext.Request.HasFormContentType)
+    {
+        return Results.BadRequest(new { error = "Form data is required." });
+    }
+
+    var form = await httpContext.Request.ReadFormAsync();
+    var file = form.Files["avatar"];
+    if (file is null || file.Length == 0)
+    {
+        return Results.BadRequest(new { error = "Avatar file is required." });
+    }
+
+    await using var stream = file.OpenReadStream();
+    using var memory = new MemoryStream();
+    await stream.CopyToAsync(memory);
+
+    var updated = await profileService.UploadAvatarAsync(userId, memory.ToArray(), file.ContentType);
+    return updated ? Results.Ok(new { message = "Avatar updated." }) : Results.NotFound();
+}).RequireAuthorization();
+
+app.MapGet("/api/profile/avatar", async (HttpContext httpContext, IProfileService profileService) =>
+{
+    var userId = httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    if (string.IsNullOrWhiteSpace(userId))
+    {
+        return Results.Unauthorized();
+    }
+
+    var avatar = await profileService.GetAvatarAsync(userId);
+    if (avatar is null)
+    {
+        return Results.NotFound();
+    }
+
+    return Results.File(avatar.Value.Bytes, avatar.Value.ContentType);
+}).RequireAuthorization();
+
 app.MapGet("/api/orders/{id:guid}", async (Guid id, IOrderService orderService, CancellationToken cancellationToken) =>
 {
     var order = await orderService.GetByIdAsync(id, cancellationToken);
     return order is null ? Results.NotFound() : Results.Ok(order);
-});
+}).RequireAuthorization();
 
 app.MapPost("/api/orders", async (CreateOrderRequest request, IOrderService orderService, CancellationToken cancellationToken) =>
 {
@@ -75,7 +229,7 @@ app.MapPost("/api/orders", async (CreateOrderRequest request, IOrderService orde
     }
     var location = $"/api/orders/{order.Id}";
     return Results.Created(location, order);
-});
+}).RequireAuthorization("CustomerPolicy");
 
 app.MapPost("/api/orders/{id:guid}/payment", async (
     Guid id,
@@ -111,10 +265,11 @@ app.MapPost("/api/orders/{id:guid}/payment", async (
 
     var payment = await paymentService.ProcessStubAsync(order.Id, idempotencyKey, cancellationToken);
     return Results.Ok(payment);
-});
+}).RequireAuthorization("StaffPolicy");
 
 app.MapGet("/api/users/{userId:guid}/orders", async (Guid userId, IOrderService orderService, CancellationToken cancellationToken) =>
-    Results.Ok(await orderService.GetByUserIdAsync(userId, cancellationToken)));
+    Results.Ok(await orderService.GetByUserIdAsync(userId, cancellationToken)))
+    .RequireAuthorization("CustomerPolicy");
 
 app.MapPut("/api/orders/{id:guid}/status", async (Guid id, UpdateOrderStatusRequest request, IOrderService orderService, CancellationToken cancellationToken) =>
 {
@@ -125,7 +280,7 @@ app.MapPut("/api/orders/{id:guid}/status", async (Guid id, UpdateOrderStatusRequ
 
     var order = await orderService.UpdateStatusAsync(id, request.Status.Trim(), cancellationToken);
     return order is null ? Results.NotFound() : Results.Ok(order);
-});
+}).RequireAuthorization("StaffPolicy");
 
 app.Run();
 

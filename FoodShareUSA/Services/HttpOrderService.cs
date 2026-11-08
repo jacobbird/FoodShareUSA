@@ -36,6 +36,9 @@ public sealed class HttpOrderService(HttpClient httpClient) : IOrderService
             catch (HttpRequestException) when (attempt < maxAttempts)
             {
             }
+            catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested && attempt < maxAttempts)
+            {
+            }
 
             await Task.Delay(TimeSpan.FromMilliseconds(250 * Math.Pow(2, attempt - 1)), cancellationToken);
         }
@@ -45,6 +48,8 @@ public sealed class HttpOrderService(HttpClient httpClient) : IOrderService
 
     private static bool IsTransient(HttpStatusCode statusCode)
     {
-        return (int)statusCode >= 500;
+        return statusCode is HttpStatusCode.RequestTimeout
+            or HttpStatusCode.TooManyRequests
+            || (int)statusCode >= 500;
     }
 }

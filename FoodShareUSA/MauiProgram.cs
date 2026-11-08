@@ -31,10 +31,13 @@ namespace FoodShareUSA
                 }
 
                 client.BaseAddress = uri;
-            });
+            }).AddHttpMessageHandler<AuthTokenHandler>();
 
             builder.Services.AddSingleton<ICartService, CartService>();
-            builder.Services.AddHttpClient<IOrderService, HttpOrderService>((serviceProvider, client) =>
+            builder.Services.AddSingleton<ITokenStore, SecureTokenStore>();
+            builder.Services.AddTransient<AuthTokenHandler>();
+
+            builder.Services.AddHttpClient<IAuthClientService, HttpAuthClientService>((serviceProvider, client) =>
             {
                 var baseUrl = serviceProvider.GetRequiredService<IConfiguration>()["ApiSettings:BaseUrl"];
 
@@ -45,6 +48,18 @@ namespace FoodShareUSA
 
                 client.BaseAddress = uri;
             });
+
+            builder.Services.AddHttpClient<IOrderService, HttpOrderService>((serviceProvider, client) =>
+            {
+                var baseUrl = serviceProvider.GetRequiredService<IConfiguration>()["ApiSettings:BaseUrl"];
+
+                if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri))
+                {
+                    throw new InvalidOperationException("ApiSettings:BaseUrl must be a valid absolute URI.");
+                }
+
+                client.BaseAddress = uri;
+            }).AddHttpMessageHandler<AuthTokenHandler>();
 
 #if DEBUG
     		builder.Logging.AddDebug();

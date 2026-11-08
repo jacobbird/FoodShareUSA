@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using FoodShareUSA.Api.Models;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -17,6 +18,7 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
     [Fact]
     public async Task PostOrders_ReturnsCreatedLocationAndPersistedOrder()
     {
+        await AuthenticateAsync("User");
         var userId = Guid.NewGuid();
         var request = new CreateOrderRequest(
             userId,
@@ -62,6 +64,7 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
     [Fact]
     public async Task PostOrders_WithInvalidItem_ReturnsBadRequest()
     {
+        await AuthenticateAsync("User");
         var request = new CreateOrderRequest(
             Guid.NewGuid(),
             [new CreateOrderItemRequest(
@@ -80,6 +83,7 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
     [Fact]
     public async Task PostOrders_WithCustomerIdAndMinimalItems_ReturnsCreatedOrder()
     {
+        await AuthenticateAsync("User");
         var customerId = 1234;
         var menuItemId = Guid.NewGuid();
         var request = new
@@ -114,6 +118,7 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
     [Fact]
     public async Task GetUserOrders_ReturnsOrdersForRequestedUser()
     {
+        await AuthenticateAsync("User");
         var userId = Guid.NewGuid();
         var request = new CreateOrderRequest(
             userId,
@@ -139,6 +144,7 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
     [Fact]
     public async Task UpdateOrderStatus_ReturnsUpdatedOrder()
     {
+        await AuthenticateAsync("User");
         var userId = Guid.NewGuid();
         var request = new CreateOrderRequest(
             userId,
@@ -154,6 +160,8 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
         var created = await createResponse.Content.ReadFromJsonAsync<Order>();
         Assert.NotNull(created);
 
+        await AuthenticateAsync("Restaurant");
+
         using var response = await client.PutAsJsonAsync(
             $"/api/orders/{created.Id}/status",
             new UpdateOrderStatusRequest("Ready"));
@@ -167,6 +175,7 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
     [Fact]
     public async Task GetOrderDetail_ForUnknownOrder_ReturnsNotFound()
     {
+        await AuthenticateAsync("User");
         using var response = await client.GetAsync($"/api/orders/{Guid.NewGuid()}");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
@@ -175,6 +184,7 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
     [Fact]
     public async Task UpdateOrderStatus_WithEmptyStatus_ReturnsBadRequest()
     {
+        await AuthenticateAsync("Restaurant");
         using var response = await client.PutAsJsonAsync(
             $"/api/orders/{Guid.NewGuid()}/status",
             new UpdateOrderStatusRequest(" "));
@@ -186,6 +196,7 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
     public async Task ProcessPayment_StubAuthorizesAndPersistsPaymentStatus()
     {
         var order = await CreateTestOrderAsync();
+        await AuthenticateAsync("Restaurant");
         var idempotencyKey = $"payment-{Guid.NewGuid():N}";
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/orders/{order.Id}/payment")
         {
@@ -210,6 +221,7 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
     public async Task ProcessPayment_WithSameIdempotencyKey_ReturnsOriginalPayment()
     {
         var order = await CreateTestOrderAsync();
+        await AuthenticateAsync("Restaurant");
         var idempotencyKey = $"payment-{Guid.NewGuid():N}";
 
         var first = await SendPaymentAsync(order.Id, idempotencyKey);
@@ -227,6 +239,7 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
     public async Task ProcessPayment_RequiresIdempotencyKey()
     {
         var order = await CreateTestOrderAsync();
+        await AuthenticateAsync("Restaurant");
 
         using var response = await client.PostAsJsonAsync(
             $"/api/orders/{order.Id}/payment",
@@ -239,6 +252,7 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
     public async Task ProcessPayment_RejectsUnsupportedPaymentMethod()
     {
         var order = await CreateTestOrderAsync();
+        await AuthenticateAsync("Restaurant");
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/orders/{order.Id}/payment")
         {
             Content = JsonContent.Create(new ProcessPaymentRequest("Card"))
@@ -252,6 +266,7 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
 
     private async Task<Order> CreateTestOrderAsync()
     {
+        await AuthenticateAsync("User");
         var response = await client.PostAsJsonAsync("/api/orders", new CreateOrderRequest(
             Guid.NewGuid(),
             [new CreateOrderItemRequest(
@@ -276,5 +291,25 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
         request.Headers.Add("Idempotency-Key", idempotencyKey);
         using var response = await client.SendAsync(request);
         return (response.StatusCode, await response.Content.ReadFromJsonAsync<PaymentResult>());
+    }
+
+    private async Task AuthenticateAsync(string role)
+    {
+        var email = $"{Guid.NewGuid():N}@foodshare.test";
+        const string password = "Str0ng!Pass";
+
+        using var registerResponse = await client.PostAsJsonAsync(
+            "/api/auth/register",
+            new RegisterRequest(email, password, Role: role));
+        registerResponse.EnsureSuccessStatusCode();
+
+        using var loginResponse = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            new LoginRequest(email, password));
+        loginResponse.EnsureSuccessStatusCode();
+
+        var auth = await loginResponse.Content.ReadFromJsonAsync<AuthResponse>();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", auth!.AccessToken);
     }
 }

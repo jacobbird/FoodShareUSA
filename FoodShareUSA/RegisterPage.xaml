@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="FoodShareUSA.RegisterPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    Title="Register">
+
+    <Grid>
+        <Image
+            Source="produce.jpg"
+            Aspect="AspectFill"
+            Opacity="0.22"
+            InputTransparent="True" />
+
+        <ScrollView>
+            <VerticalStackLayout
+                Margin="25"
+                Spacing="16"
+                VerticalOptions="Center">
+                <Label
+                    Text="Create account"
+                    Style="{StaticResource Headline}"
+                    SemanticProperties.HeadingLevel="Level1" />
+
+                <Border Padding="4">
+                    <Entry
+                        Placeholder="Display name"
+                        Text="{Binding DisplayName}" />
+                </Border>
+
+                <Border Padding="4">
+                    <Entry
+                        Placeholder="Email"
+                        Text="{Binding Email}"
+                        Keyboard="Email" />
+                </Border>
+
+                <Border Padding="4">
+                    <Entry
+                        Placeholder="Password"
+                        Text="{Binding Password}"
+                        IsPassword="True" />
+                </Border>
+
+                <Button
+                    Text="Register"
+                    Command="{Binding RegisterCommand}" />
+
+                <Button
+                    Text="Back to login"
+                    Command="{Binding BackToLoginCommand}" />
+
+                <Label Text="{Binding Message}" TextColor="#1D7A38" />
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

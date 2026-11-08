@@ -110,4 +110,171 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
         Assert.Equal(2, created.Items[0].Quantity);
         Assert.Equal(17.50m, created.TotalPrice);
     }
+
+    [Fact]
+    public async Task GetUserOrders_ReturnsOrdersForRequestedUser()
+    {
+        var userId = Guid.NewGuid();
+        var request = new CreateOrderRequest(
+            userId,
+            [new CreateOrderItemRequest(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                "Community Kitchen",
+                "Meal",
+                6m,
+                1)]);
+
+        using var createResponse = await client.PostAsJsonAsync("/api/orders", request);
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+
+        using var response = await client.GetAsync($"/api/users/{userId}/orders");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var orders = await response.Content.ReadFromJsonAsync<Order[]>();
+        Assert.NotNull(orders);
+        Assert.Contains(orders, order => order.UserId == userId);
+    }
+
+    [Fact]
+    public async Task UpdateOrderStatus_ReturnsUpdatedOrder()
+    {
+        var userId = Guid.NewGuid();
+        var request = new CreateOrderRequest(
+            userId,
+            [new CreateOrderItemRequest(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                "Community Kitchen",
+                "Meal",
+                6m,
+                1)]);
+
+        using var createResponse = await client.PostAsJsonAsync("/api/orders", request);
+        var created = await createResponse.Content.ReadFromJsonAsync<Order>();
+        Assert.NotNull(created);
+
+        using var response = await client.PutAsJsonAsync(
+            $"/api/orders/{created.Id}/status",
+            new UpdateOrderStatusRequest("Ready"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var updated = await response.Content.ReadFromJsonAsync<Order>();
+        Assert.NotNull(updated);
+        Assert.Equal("Ready", updated.Status);
+    }
+
+    [Fact]
+    public async Task GetOrderDetail_ForUnknownOrder_ReturnsNotFound()
+    {
+        using var response = await client.GetAsync($"/api/orders/{Guid.NewGuid()}");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateOrderStatus_WithEmptyStatus_ReturnsBadRequest()
+    {
+        using var response = await client.PutAsJsonAsync(
+            $"/api/orders/{Guid.NewGuid()}/status",
+            new UpdateOrderStatusRequest(" "));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ProcessPayment_StubAuthorizesAndPersistsPaymentStatus()
+    {
+        var order = await CreateTestOrderAsync();
+        var idempotencyKey = $"payment-{Guid.NewGuid():N}";
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/orders/{order.Id}/payment")
+        {
+            Content = JsonContent.Create(new ProcessPaymentRequest("Stub"))
+        };
+        request.Headers.Add("Idempotency-Key", idempotencyKey);
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var payment = await response.Content.ReadFromJsonAsync<PaymentResult>();
+        Assert.NotNull(payment);
+        Assert.Equal(order.Id, payment.OrderId);
+        Assert.Equal(PaymentStatuses.Authorized, payment.Status);
+
+        var persisted = await client.GetFromJsonAsync<Order>($"/api/orders/{order.Id}");
+        Assert.NotNull(persisted);
+        Assert.Equal(PaymentStatuses.Authorized, persisted.PaymentStatus);
+    }
+
+    [Fact]
+    public async Task ProcessPayment_WithSameIdempotencyKey_ReturnsOriginalPayment()
+    {
+        var order = await CreateTestOrderAsync();
+        var idempotencyKey = $"payment-{Guid.NewGuid():N}";
+
+        var first = await SendPaymentAsync(order.Id, idempotencyKey);
+        var second = await SendPaymentAsync(order.Id, idempotencyKey);
+
+        Assert.Equal(HttpStatusCode.OK, first.ResponseStatusCode);
+        Assert.Equal(HttpStatusCode.OK, second.ResponseStatusCode);
+        Assert.NotNull(first.Payment);
+        Assert.NotNull(second.Payment);
+        Assert.Equal(first.Payment.PaymentId, second.Payment.PaymentId);
+        Assert.Equal(first.Payment.ProcessedAt, second.Payment.ProcessedAt);
+    }
+
+    [Fact]
+    public async Task ProcessPayment_RequiresIdempotencyKey()
+    {
+        var order = await CreateTestOrderAsync();
+
+        using var response = await client.PostAsJsonAsync(
+            $"/api/orders/{order.Id}/payment",
+            new ProcessPaymentRequest("Stub"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ProcessPayment_RejectsUnsupportedPaymentMethod()
+    {
+        var order = await CreateTestOrderAsync();
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/orders/{order.Id}/payment")
+        {
+            Content = JsonContent.Create(new ProcessPaymentRequest("Card"))
+        };
+        request.Headers.Add("Idempotency-Key", $"payment-{Guid.NewGuid():N}");
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    private async Task<Order> CreateTestOrderAsync()
+    {
+        var response = await client.PostAsJsonAsync("/api/orders", new CreateOrderRequest(
+            Guid.NewGuid(),
+            [new CreateOrderItemRequest(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                "Community Kitchen",
+                "Meal",
+                6m,
+                1)]));
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<Order>())!;
+    }
+
+    private async Task<(HttpStatusCode ResponseStatusCode, PaymentResult? Payment)> SendPaymentAsync(
+        Guid orderId,
+        string idempotencyKey)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/orders/{orderId}/payment")
+        {
+            Content = JsonContent.Create(new ProcessPaymentRequest("Stub"))
+        };
+        request.Headers.Add("Idempotency-Key", idempotencyKey);
+        using var response = await client.SendAsync(request);
+        return (response.StatusCode, await response.Content.ReadFromJsonAsync<PaymentResult>());
+    }
 }

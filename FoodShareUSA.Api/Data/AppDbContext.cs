@@ -9,6 +9,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
 
+    public DbSet<PaymentRecord> Payments => Set<PaymentRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         var order = modelBuilder.Entity<Order>();
@@ -31,5 +33,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         orderItem.Property(entity => entity.Quantity).IsRequired();
         orderItem.Ignore(entity => entity.TotalPrice);
         orderItem.HasIndex(entity => entity.OrderId);
+
+        var payment = modelBuilder.Entity<PaymentRecord>();
+        payment.HasKey(entity => entity.IdempotencyKey);
+        payment.Property(entity => entity.IdempotencyKey).HasMaxLength(200).IsRequired();
+        payment.Property(entity => entity.Status).IsRequired();
+        payment.Property(entity => entity.PaymentMethod).IsRequired();
+        payment.Property(entity => entity.ProcessedAt).IsRequired();
+        payment.HasIndex(entity => entity.OrderId);
     }
 }

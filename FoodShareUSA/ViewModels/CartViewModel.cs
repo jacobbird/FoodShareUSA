@@ -15,6 +15,7 @@ public sealed class CartViewModel : INotifyPropertyChanged
         this.cartService = cartService;
         RemoveCommand = new Command<CartItem?>(Remove);
         CheckoutCommand = new Command(async () => await CheckoutAsync());
+        BrowseRestaurantsCommand = new Command(async () => await BrowseRestaurantsAsync());
         cartService.Changed += (_, _) => NotifyCartChanged();
     }
 
@@ -23,6 +24,10 @@ public sealed class CartViewModel : INotifyPropertyChanged
     public string Title => "Your Cart";
 
     public string Description => "Review the food you have selected for pickup.";
+
+    public string EmptyMessage => "Your cart is empty.";
+
+    public string BrowseMessage => "Browse restaurants to find food to share.";
 
     public decimal TotalPrice => cartService.TotalPrice;
 
@@ -33,6 +38,8 @@ public sealed class CartViewModel : INotifyPropertyChanged
     public ICommand RemoveCommand { get; }
 
     public ICommand CheckoutCommand { get; }
+
+    public ICommand BrowseRestaurantsCommand { get; }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -47,6 +54,11 @@ public sealed class CartViewModel : INotifyPropertyChanged
     private static Task CheckoutAsync()
     {
         return Shell.Current.GoToAsync("Checkout");
+    }
+
+    private static Task BrowseRestaurantsAsync()
+    {
+        return Shell.Current.GoToAsync("RestaurantList");
     }
 
     private void NotifyCartChanged()

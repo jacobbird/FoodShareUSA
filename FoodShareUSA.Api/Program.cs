@@ -1,5 +1,6 @@
 using FoodShareUSA.Api.Models;
 using FoodShareUSA.Api.Data;
+using FoodShareUSA.Api.Repositories;
 using FoodShareUSA.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,8 +8,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("Orders")
         ?? "Data Source=foodshareusa.db"));
-builder.Services.AddScoped<OrderStore>();
-builder.Services.AddSingleton<PaymentStore>();
+builder.Services.AddScoped<IOrderRepository, OrderRepository>();
+builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddScoped<IPaymentService, PaymentService>();
 var app = builder.Build();
 
 await using (var scope = app.Services.CreateAsyncScope())
@@ -18,13 +20,13 @@ await using (var scope = app.Services.CreateAsyncScope())
 
 app.MapGet("/", () => Results.Ok(new { service = "FoodShareUSA API" }));
 
-app.MapGet("/api/orders/{id:guid}", async (Guid id, OrderStore store, CancellationToken cancellationToken) =>
+app.MapGet("/api/orders/{id:guid}", async (Guid id, IOrderService orderService, CancellationToken cancellationToken) =>
 {
-    var order = await store.GetAsync(id, cancellationToken);
+    var order = await orderService.GetByIdAsync(id, cancellationToken);
     return order is null ? Results.NotFound() : Results.Ok(order);
 });
 
-app.MapPost("/api/orders", async (CreateOrderRequest request, OrderStore store, CancellationToken cancellationToken) =>
+app.MapPost("/api/orders", async (CreateOrderRequest request, IOrderService orderService, CancellationToken cancellationToken) =>
 {
     if ((!request.CustomerId.HasValue && request.UserId == Guid.Empty)
         || request.Items is null
@@ -63,7 +65,14 @@ app.MapPost("/api/orders", async (CreateOrderRequest request, OrderStore store, 
 
     order = order with { CustomerId = request.CustomerId };
 
-    await store.AddAsync(order, cancellationToken);
+    try
+    {
+        await orderService.CreateAsync(order, cancellationToken);
+    }
+    catch (OrderValidationException exception)
+    {
+        return Results.BadRequest(new { error = exception.Message });
+    }
     var location = $"/api/orders/{order.Id}";
     return Results.Created(location, order);
 });
@@ -72,8 +81,8 @@ app.MapPost("/api/orders/{id:guid}/payment", async (
     Guid id,
     ProcessPaymentRequest? request,
     HttpRequest httpRequest,
-    OrderStore orderStore,
-    PaymentStore paymentStore,
+    IOrderService orderService,
+    IPaymentService paymentService,
     CancellationToken cancellationToken) =>
 {
     if (!httpRequest.Headers.TryGetValue("Idempotency-Key", out var keyValues)
@@ -82,14 +91,15 @@ app.MapPost("/api/orders/{id:guid}/payment", async (
         return Results.BadRequest(new { error = "The Idempotency-Key header is required." });
     }
 
-    var order = await orderStore.GetAsync(id, cancellationToken);
+    var order = await orderService.GetByIdAsync(id, cancellationToken);
     if (order is null)
     {
         return Results.NotFound();
     }
 
     var idempotencyKey = keyValues.First()!;
-    if (paymentStore.TryGet(idempotencyKey, out var existingPayment))
+    var existingPayment = await paymentService.GetByIdempotencyKeyAsync(idempotencyKey, cancellationToken);
+    if (existingPayment is not null)
     {
         return Results.Ok(existingPayment);
     }
@@ -99,30 +109,21 @@ app.MapPost("/api/orders/{id:guid}/payment", async (
         return Results.BadRequest(new { error = "Only the Stub payment method is supported." });
     }
 
-    var payment = paymentStore.GetOrAdd(
-        idempotencyKey,
-        () => new PaymentResult(
-            Guid.NewGuid(),
-            order.Id,
-            PaymentStatuses.Authorized,
-            "Stub",
-            DateTimeOffset.UtcNow));
-
-    await orderStore.UpdatePaymentStatusAsync(order.Id, payment.Status, cancellationToken);
+    var payment = await paymentService.ProcessStubAsync(order.Id, idempotencyKey, cancellationToken);
     return Results.Ok(payment);
 });
 
-app.MapGet("/api/users/{userId:guid}/orders", async (Guid userId, OrderStore store, CancellationToken cancellationToken) =>
-    Results.Ok(await store.GetForUserAsync(userId, cancellationToken)));
+app.MapGet("/api/users/{userId:guid}/orders", async (Guid userId, IOrderService orderService, CancellationToken cancellationToken) =>
+    Results.Ok(await orderService.GetByUserIdAsync(userId, cancellationToken)));
 
-app.MapPut("/api/orders/{id:guid}/status", async (Guid id, UpdateOrderStatusRequest request, OrderStore store, CancellationToken cancellationToken) =>
+app.MapPut("/api/orders/{id:guid}/status", async (Guid id, UpdateOrderStatusRequest request, IOrderService orderService, CancellationToken cancellationToken) =>
 {
     if (string.IsNullOrWhiteSpace(request.Status))
     {
         return Results.BadRequest(new { error = "Status is required." });
     }
 
-    var order = await store.UpdateStatusAsync(id, request.Status.Trim(), cancellationToken);
+    var order = await orderService.UpdateStatusAsync(id, request.Status.Trim(), cancellationToken);
     return order is null ? Results.NotFound() : Results.Ok(order);
 });
 

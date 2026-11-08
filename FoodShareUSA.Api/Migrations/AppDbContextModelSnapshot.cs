@@ -86,6 +86,36 @@ namespace FoodShareUSA.Api.Migrations
                     b.ToTable("OrderItems");
                 });
 
+            modelBuilder.Entity("FoodShareUSA.Api.Models.PaymentRecord", b =>
+                {
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("PaymentId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("ProcessedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("IdempotencyKey");
+
+                    b.HasIndex("OrderId");
+
+                    b.ToTable("Payments");
+                });
+
             modelBuilder.Entity("FoodShareUSA.Api.Models.Order", b =>
                 {
                     b.OwnsOne("FoodShareUSA.Api.Models.Address", "PickupAddress", b1 =>

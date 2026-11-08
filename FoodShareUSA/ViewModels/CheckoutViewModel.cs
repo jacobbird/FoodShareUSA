@@ -19,6 +19,12 @@ public sealed class CheckoutViewModel : INotifyPropertyChanged
         this.cartService = cartService;
         this.orderService = orderService;
         PlaceOrderCommand = new Command(async () => await PlaceOrderAsync(), () => !IsBusy && cartService.Items.Count > 0);
+        cartService.Changed += (_, _) =>
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TotalPrice)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Items)));
+            ((Command)PlaceOrderCommand).ChangeCanExecute();
+        };
     }
 
     public string Title => "Checkout";
@@ -102,6 +108,7 @@ public sealed class CheckoutViewModel : INotifyPropertyChanged
         finally
         {
             IsBusy = false;
+            ((Command)PlaceOrderCommand).ChangeCanExecute();
         }
     }
 

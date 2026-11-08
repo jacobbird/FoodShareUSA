@@ -12,7 +12,9 @@ public partial class RestaurantDetailPage : ContentPage, IQueryAttributable
         var services = IPlatformApplication.Current?.Services
             ?? throw new InvalidOperationException("The MAUI service provider is unavailable.");
 
-        BindingContext = new RestaurantDetailViewModel(services.GetRequiredService<IRestaurantService>());
+        BindingContext = new RestaurantDetailViewModel(
+            services.GetRequiredService<IRestaurantService>(),
+            services.GetRequiredService<ICartService>());
     }
 
     public async void ApplyQueryAttributes(IDictionary<string, object> query)

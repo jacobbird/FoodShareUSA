@@ -11,15 +11,17 @@ namespace FoodShareUSA.ViewModels;
 public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
 {
     private readonly IRestaurantService restaurantService;
+    private readonly ICartService cartService;
     private Restaurant? restaurant;
     private bool isBusy;
     private string? errorMessage;
     private string? cartMessage;
     private int cartItemCount;
 
-    public RestaurantDetailViewModel(IRestaurantService restaurantService)
+    public RestaurantDetailViewModel(IRestaurantService restaurantService, ICartService cartService)
     {
         this.restaurantService = restaurantService;
+        this.cartService = cartService;
         AddToCartCommand = new AsyncRelayCommand<RestaurantMenuItem?>(AddToCartAsync);
         GoBackCommand = new AsyncRelayCommand(GoBackAsync);
     }
@@ -77,12 +79,13 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
 
     private async Task AddToCartAsync(RestaurantMenuItem? menuItem)
     {
-        if (menuItem is null || !menuItem.IsAvailable)
+        if (menuItem is null || !menuItem.IsAvailable || Restaurant is null)
         {
             return;
         }
 
-        cartItemCount++;
+        cartService.Add(menuItem, Restaurant);
+        cartItemCount = cartService.ItemCount;
         CartMessage = $"{menuItem.Name} added to cart ({cartItemCount} item{(cartItemCount == 1 ? string.Empty : "s")}).";
         await Task.CompletedTask;
     }

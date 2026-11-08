@@ -61,4 +61,62 @@ public sealed class HttpRestaurantService(HttpClient httpClient) : IRestaurantSe
 
         return menu ?? [];
     }
+
+    public async Task<Order?> GetOrderAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.GetAsync($"api/orders/{id}", cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<Order>(JsonOptions, cancellationToken);
+    }
+
+    public async Task<Order> CreateOrderAsync(Order order, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PostAsJsonAsync(
+            "api/orders",
+            order,
+            JsonOptions,
+            cancellationToken);
+
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<Order>(JsonOptions, cancellationToken)
+            ?? throw new InvalidOperationException("The order API returned an empty response.");
+    }
+
+    public async Task<IReadOnlyList<Order>> GetOrdersForUserAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        var orders = await httpClient.GetFromJsonAsync<List<Order>>(
+            $"api/users/{userId}/orders",
+            JsonOptions,
+            cancellationToken);
+
+        return orders ?? [];
+    }
+
+    public async Task<Order?> UpdateOrderStatusAsync(
+        Guid id,
+        string status,
+        CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PutAsJsonAsync(
+            $"api/orders/{id}/status",
+            new { status },
+            JsonOptions,
+            cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<Order>(JsonOptions, cancellationToken);
+    }
 }

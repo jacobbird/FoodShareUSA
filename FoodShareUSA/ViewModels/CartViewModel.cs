@@ -1,49 +1,58 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Runtime.CompilerServices;
+using System.Windows.Input;
+using FoodShareUSA.Models;
+using FoodShareUSA.Services;
 
 namespace FoodShareUSA.ViewModels;
 
 public sealed class CartViewModel : INotifyPropertyChanged
 {
-    private string title = "Your Cart";
-    private string description = "Review the food you have selected for pickup.";
-    private string emptyMessage = "Your cart is empty";
-    private string browseMessage = "Browse restaurants to find available food donations.";
+    private readonly ICartService cartService;
 
-    public string Title
+    public CartViewModel(ICartService cartService)
     {
-        get => title;
-        set => SetProperty(ref title, value);
+        this.cartService = cartService;
+        RemoveCommand = new Command<CartItem?>(Remove);
+        CheckoutCommand = new Command(async () => await CheckoutAsync());
+        cartService.Changed += (_, _) => NotifyCartChanged();
     }
 
-    public string Description
-    {
-        get => description;
-        set => SetProperty(ref description, value);
-    }
+    public ReadOnlyObservableCollection<CartItem> Items => cartService.Items;
 
-    public string EmptyMessage
-    {
-        get => emptyMessage;
-        set => SetProperty(ref emptyMessage, value);
-    }
+    public string Title => "Your Cart";
 
-    public string BrowseMessage
-    {
-        get => browseMessage;
-        set => SetProperty(ref browseMessage, value);
-    }
+    public string Description => "Review the food you have selected for pickup.";
+
+    public decimal TotalPrice => cartService.TotalPrice;
+
+    public int ItemCount => cartService.ItemCount;
+
+    public bool IsEmpty => Items.Count == 0;
+
+    public ICommand RemoveCommand { get; }
+
+    public ICommand CheckoutCommand { get; }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    private void SetProperty(ref string field, string value, [CallerMemberName] string? propertyName = null)
+    private void Remove(CartItem? item)
     {
-        if (field == value)
+        if (item is not null)
         {
-            return;
+            cartService.Remove(item);
         }
+    }
 
-        field = value;
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+    private static Task CheckoutAsync()
+    {
+        return Shell.Current.GoToAsync("Checkout");
+    }
+
+    private void NotifyCartChanged()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TotalPrice)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ItemCount)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsEmpty)));
     }
 }

@@ -33,6 +33,19 @@ namespace FoodShareUSA
                 client.BaseAddress = uri;
             });
 
+            builder.Services.AddSingleton<ICartService, CartService>();
+            builder.Services.AddHttpClient<IOrderService, HttpOrderService>((serviceProvider, client) =>
+            {
+                var baseUrl = serviceProvider.GetRequiredService<IConfiguration>()["ApiSettings:BaseUrl"];
+
+                if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri))
+                {
+                    throw new InvalidOperationException("ApiSettings:BaseUrl must be a valid absolute URI.");
+                }
+
+                client.BaseAddress = uri;
+            });
+
 #if DEBUG
     		builder.Logging.AddDebug();
 #endif

@@ -1,0 +1,94 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using CommunityToolkit.Mvvm.Input;
+using FoodShareUSA.Models;
+using FoodShareUSA.Services;
+
+namespace FoodShareUSA.ViewModels;
+
+public sealed class RestaurantListViewModel : INotifyPropertyChanged
+{
+    private readonly IRestaurantService restaurantService;
+    private bool isBusy;
+    private string? errorMessage;
+
+    public RestaurantListViewModel(IRestaurantService restaurantService)
+    {
+        this.restaurantService = restaurantService;
+        SelectRestaurantCommand = new AsyncRelayCommand<Restaurant>(SelectRestaurantAsync);
+    }
+
+    public string Title => "Restaurants";
+
+    public string Description => "Discover restaurants sharing food with the community.";
+
+    public ObservableCollection<Restaurant> Restaurants { get; } = [];
+
+    public IAsyncRelayCommand<Restaurant> SelectRestaurantCommand { get; }
+
+    public bool IsBusy
+    {
+        get => isBusy;
+        private set => SetProperty(ref isBusy, value);
+    }
+
+    public string? ErrorMessage
+    {
+        get => errorMessage;
+        private set => SetProperty(ref errorMessage, value);
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private async Task SelectRestaurantAsync(Restaurant? restaurant)
+    {
+        if (restaurant is null)
+        {
+            return;
+        }
+
+        await Shell.Current.GoToAsync($"RestaurantDetail?restaurantId={restaurant.Id}");
+    }
+
+    public async Task LoadAsync(CancellationToken cancellationToken = default)
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        ErrorMessage = null;
+
+        try
+        {
+            var restaurants = await restaurantService.GetRestaurantsAsync(cancellationToken);
+            Restaurants.Clear();
+
+            foreach (var restaurant in restaurants)
+            {
+                Restaurants.Add(restaurant);
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            ErrorMessage = "Restaurants could not be loaded. Please try again.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private void SetProperty<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value))
+        {
+            return;
+        }
+
+        field = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+    }
+}

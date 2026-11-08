@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="FoodShareUSA.RestaurantListPage"
+             Title="Restaurants">
+
+    <Grid Padding="30" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="16">
+        <Image
+            Grid.RowSpan="4"
+            Source="produce.jpg"
+            Aspect="AspectFill"
+            Opacity="0.22"
+            InputTransparent="True" />
+
+        <Label
+            Grid.Row="0"
+            Text="{Binding Title}"
+            Style="{StaticResource Headline}"
+            SemanticProperties.HeadingLevel="Level1" />
+
+        <Label
+            Grid.Row="1"
+            Text="{Binding Description}"
+            Style="{StaticResource SubHeadline}"
+            SemanticProperties.HeadingLevel="Level2" />
+
+        <ActivityIndicator
+            Grid.Row="2"
+            IsRunning="{Binding IsBusy}"
+            IsVisible="{Binding IsBusy}"
+            HorizontalOptions="Start" />
+
+        <CollectionView
+            Grid.Row="3"
+            x:Name="RestaurantsCollection"
+            ItemsSource="{Binding Restaurants}"
+            SelectionMode="Single"
+            SelectionChanged="OnRestaurantSelected">
+            <CollectionView.EmptyView>
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding ErrorMessage}" TextColor="Red" />
+                    <Label Text="No restaurants are currently available." />
+                </VerticalStackLayout>
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate>
+                    <Border Margin="0,0,0,12" Padding="16">
+                        <VerticalStackLayout Spacing="8">
+                            <Label
+                                Text="{Binding Name}"
+                                FontAttributes="Bold"
+                                FontSize="18" />
+                            <Label Text="{Binding Availability}" />
+                            <Label Text="{Binding Address}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+
+</ContentPage>

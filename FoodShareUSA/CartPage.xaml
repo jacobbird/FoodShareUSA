@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="FoodShareUSA.CartPage"
+             Title="Cart">
+
+    <Grid>
+        <Image
+            Source="produce.jpg"
+            Aspect="AspectFill"
+            Opacity="0.22"
+            InputTransparent="True" />
+
+        <ScrollView>
+            <VerticalStackLayout
+                    Margin="25"
+                Spacing="16">
+                <Label
+                    Text="{Binding Title}"
+                    Style="{StaticResource Headline}"
+                    SemanticProperties.HeadingLevel="Level1" />
+
+                <Label
+                    Text="{Binding Description}"
+                    Style="{StaticResource SubHeadline}"
+                    SemanticProperties.HeadingLevel="Level2" />
+
+                <Border Padding="16">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="{Binding EmptyMessage}" FontAttributes="Bold" />
+                        <Label Text="{Binding BrowseMessage}" />
+                        <Button Text="Browse restaurants" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+
+</ContentPage>

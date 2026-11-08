@@ -1,0 +1,146 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using CommunityToolkit.Mvvm.Input;
+using FoodShareUSA.Models;
+using FoodShareUSA.Services;
+using RestaurantMenuItem = FoodShareUSA.Models.MenuItem;
+
+namespace FoodShareUSA.ViewModels;
+
+public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
+{
+    private readonly IRestaurantService restaurantService;
+    private Restaurant? restaurant;
+    private bool isBusy;
+    private string? errorMessage;
+    private string? cartMessage;
+    private int cartItemCount;
+
+    public RestaurantDetailViewModel(IRestaurantService restaurantService)
+    {
+        this.restaurantService = restaurantService;
+        AddToCartCommand = new AsyncRelayCommand<RestaurantMenuItem?>(AddToCartAsync);
+        GoBackCommand = new AsyncRelayCommand(GoBackAsync);
+    }
+
+    public Restaurant? Restaurant
+    {
+        get => restaurant;
+        private set
+        {
+            if (!SetProperty(ref restaurant, value))
+            {
+                return;
+            }
+
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RestaurantName)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Details)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Availability)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Address)));
+        }
+    }
+
+    public string RestaurantName => Restaurant?.Name ?? "Restaurant details";
+
+    public string Details => Restaurant?.Description ?? string.Empty;
+
+    public string Availability => Restaurant?.Availability ?? string.Empty;
+
+    public string Address => Restaurant?.Address ?? string.Empty;
+
+    public ObservableCollection<RestaurantMenuItem> Menu { get; } = [];
+
+    public IAsyncRelayCommand<RestaurantMenuItem?> AddToCartCommand { get; }
+
+    public IAsyncRelayCommand GoBackCommand { get; }
+
+    public string? CartMessage
+    {
+        get => cartMessage;
+        private set => SetProperty(ref cartMessage, value);
+    }
+
+    public bool IsBusy
+    {
+        get => isBusy;
+        private set => SetProperty(ref isBusy, value);
+    }
+
+    public string? ErrorMessage
+    {
+        get => errorMessage;
+        private set => SetProperty(ref errorMessage, value);
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private async Task AddToCartAsync(RestaurantMenuItem? menuItem)
+    {
+        if (menuItem is null || !menuItem.IsAvailable)
+        {
+            return;
+        }
+
+        cartItemCount++;
+        CartMessage = $"{menuItem.Name} added to cart ({cartItemCount} item{(cartItemCount == 1 ? string.Empty : "s")}).";
+        await Task.CompletedTask;
+    }
+
+    private static async Task GoBackAsync()
+    {
+        if (Shell.Current.Navigation.NavigationStack.Count > 1)
+        {
+            await Shell.Current.GoToAsync("..");
+        }
+    }
+
+    public async Task LoadAsync(Guid restaurantId, CancellationToken cancellationToken = default)
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        ErrorMessage = null;
+
+        try
+        {
+            Restaurant = await restaurantService.GetRestaurantAsync(restaurantId, cancellationToken);
+            Menu.Clear();
+
+            if (Restaurant is null)
+            {
+                ErrorMessage = "Restaurant could not be found.";
+                return;
+            }
+
+            var menu = await restaurantService.GetMenuAsync(restaurantId, cancellationToken);
+            foreach (var menuItem in menu)
+            {
+                Menu.Add(menuItem);
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            ErrorMessage = "Restaurant details could not be loaded. Please try again.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private bool SetProperty<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value))
+        {
+            return false;
+        }
+
+        field = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        return true;
+    }
+}

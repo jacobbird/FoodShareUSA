@@ -4,11 +4,32 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:local="clr-namespace:FoodShareUSA"
+    BackgroundImageSource="produce.jpg"
     Title="FoodShareUSA">
 
     <ShellContent
         Title="Home"
-        ContentTemplate="{DataTemplate local:MainPage}"
-        Route="MainPage" />
+        ContentTemplate="{DataTemplate local:HomePage}"
+        Route="Home" />
+
+    <ShellContent
+        Title="Login"
+        ContentTemplate="{DataTemplate local:LoginPage}"
+        Route="Login" />
+
+    <ShellContent
+        Title="Restaurant Detail"
+        ContentTemplate="{DataTemplate local:RestaurantDetailPage}"
+        Route="RestaurantDetail" />
+
+    <ShellContent
+        Title="Restaurants"
+        ContentTemplate="{DataTemplate local:RestaurantListPage}"
+        Route="RestaurantList" />
+
+    <ShellContent
+        Title="Cart"
+        ContentTemplate="{DataTemplate local:CartPage}"
+        Route="Cart" />
 
 </Shell>

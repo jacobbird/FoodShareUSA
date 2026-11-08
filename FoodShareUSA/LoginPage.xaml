@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="FoodShareUSA.LoginPage"
+             Title="Login">
+
+    <Grid>
+        <Image
+            Source="produce.jpg"
+            Aspect="AspectFill"
+            Opacity="0.22"
+            InputTransparent="True" />
+
+        <ScrollView>
+            <VerticalStackLayout
+                Margin="25"
+                Spacing="16"
+                VerticalOptions="Center">
+                <Label
+                    Text="Login"
+                    Style="{StaticResource Headline}"
+                    SemanticProperties.HeadingLevel="Level1" />
+
+                <Border Padding="4">
+                    <Entry
+                        x:Name="EmailEntry"
+                        Placeholder="Email"
+                        Keyboard="Email"
+                        AutomationId="Email" />
+                </Border>
+
+                <Border Padding="4">
+                    <Entry
+                        x:Name="PasswordEntry"
+                        Placeholder="Password"
+                        IsPassword="True"
+                        AutomationId="Password" />
+                </Border>
+
+                <Button
+                    Text="Log in"
+                    HorizontalOptions="Fill" />
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+
+</ContentPage>

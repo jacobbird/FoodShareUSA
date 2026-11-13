@@ -2,6 +2,7 @@ using FoodShareUSA.Api.Models;
 using FoodShareUSA.Api.Data;
 using FoodShareUSA.Api.Repositories;
 using FoodShareUSA.Api.Services;
+using FoodShareUSA.Api.Hubs;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -43,32 +44,64 @@ builder.Services
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey))
         };
     });
+builder.Services.AddSignalR();
 
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("CustomerPolicy", policy =>
         policy.RequireAuthenticatedUser().RequireRole("User", "Admin"));
 
+    options.AddPolicy("RestaurantPolicy", policy =>
+        policy.RequireAuthenticatedUser().RequireRole("Restaurant", "Admin"));
+
+    options.AddPolicy("DriverPolicy", policy =>
+        policy.RequireAuthenticatedUser().RequireRole("Driver", "Admin"));
+
     options.AddPolicy("StaffPolicy", policy =>
         policy.RequireAuthenticatedUser().RequireRole("Restaurant", "Driver", "Admin"));
 });
 
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
+builder.Services.AddScoped<IDriverLocationRepository, DriverLocationRepository>();
+builder.Services.AddScoped<IDriverAvailabilityRepository, DriverAvailabilityRepository>();
+builder.Services.AddScoped<IDriverOfferRepository, DriverOfferRepository>();
 builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddScoped<IDriverMatchingService, DriverMatchingService>();
+builder.Services.AddScoped<IOrderEventsService, OrderEventsService>();
 builder.Services.AddScoped<IPaymentService, PaymentService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IProfileService, ProfileService>();
+builder.Services.AddScoped<RestaurantCatalogService>();
+builder.Services.AddHostedService<DriverMatchingWorker>();
 var app = builder.Build();
 
 await using (var scope = app.Services.CreateAsyncScope())
 {
-    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await dbContext.Database.MigrateAsync();
+    if (app.Environment.IsDevelopment() && builder.Configuration.GetValue("DemoData:Enabled", true))
+    {
+        await DemoDataSeeder.SeedAsync(scope.ServiceProvider);
+    }
 }
 
 app.MapGet("/", () => Results.Ok(new { service = "FoodShareUSA API" }));
 
+app.MapGet("/restaurants", async (RestaurantCatalogService catalog, CancellationToken cancellationToken) =>
+    Results.Ok(await catalog.GetRestaurantsAsync(cancellationToken)));
+
+app.MapGet("/restaurants/{id:guid}", async (Guid id, RestaurantCatalogService catalog, CancellationToken cancellationToken) =>
+{
+    var restaurant = await catalog.GetRestaurantAsync(id, cancellationToken);
+    return restaurant is null ? Results.NotFound() : Results.Ok(restaurant);
+});
+
+app.MapGet("/restaurants/{id:guid}/menu", async (Guid id, RestaurantCatalogService catalog, CancellationToken cancellationToken) =>
+    Results.Ok(await catalog.GetMenuAsync(id, cancellationToken)));
+
 app.UseAuthentication();
 app.UseAuthorization();
+app.MapHub<OrderHub>("/hubs/orders").RequireAuthorization();
 
 app.MapPost("/api/auth/register", async (RegisterRequest request, IAuthService authService, CancellationToken cancellationToken) =>
 {
@@ -211,11 +244,13 @@ app.MapPost("/api/orders", async (CreateOrderRequest request, IOrderService orde
         orderId,
         request.UserId == Guid.Empty ? Guid.Empty : request.UserId,
         items,
-        "Created",
+        OrderStatuses.Created,
         DateTimeOffset.UtcNow,
         items.Sum(item => item.TotalPrice),
         request.PickupAddress,
-        PaymentStatuses.Pending);
+        PaymentStatuses.Pending,
+        request.PickupLatitude,
+        request.PickupLongitude);
 
     order = order with { CustomerId = request.CustomerId };
 
@@ -230,6 +265,34 @@ app.MapPost("/api/orders", async (CreateOrderRequest request, IOrderService orde
     var location = $"/api/orders/{order.Id}";
     return Results.Created(location, order);
 }).RequireAuthorization("CustomerPolicy");
+
+app.MapPut("/api/drivers/availability", async (
+    DriverAvailabilityCheckInRequest request,
+    HttpContext httpContext,
+    IDriverAvailabilityRepository availabilityRepository,
+    CancellationToken cancellationToken) =>
+{
+    var userId = httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    if (!Guid.TryParse(userId, out var driverId))
+    {
+        return Results.Unauthorized();
+    }
+
+    if (request.Latitude is < -90 or > 90 || request.Longitude is < -180 or > 180)
+    {
+        return Results.BadRequest(new { error = "Latitude or longitude is out of range." });
+    }
+
+    await availabilityRepository.CheckInAsync(new DriverAvailability
+    {
+        DriverId = driverId,
+        Latitude = request.Latitude,
+        Longitude = request.Longitude,
+        UpdatedAt = DateTimeOffset.UtcNow
+    }, cancellationToken);
+
+    return Results.Ok(new { updatedAt = DateTimeOffset.UtcNow });
+}).RequireAuthorization("DriverPolicy");
 
 app.MapPost("/api/orders/{id:guid}/payment", async (
     Guid id,
@@ -271,16 +334,150 @@ app.MapGet("/api/users/{userId:guid}/orders", async (Guid userId, IOrderService 
     Results.Ok(await orderService.GetByUserIdAsync(userId, cancellationToken)))
     .RequireAuthorization("CustomerPolicy");
 
-app.MapPut("/api/orders/{id:guid}/status", async (Guid id, UpdateOrderStatusRequest request, IOrderService orderService, CancellationToken cancellationToken) =>
+app.MapGet("/api/orders/driver/queue", async (
+    HttpContext httpContext,
+    IOrderService orderService,
+    IDriverMatchingService matchingService,
+    CancellationToken cancellationToken) =>
+{
+    if (!Guid.TryParse(httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var driverId))
+    {
+        return Results.Unauthorized();
+    }
+
+    var offers = await matchingService.GetDriverOffersAsync(driverId, cancellationToken);
+    var activeOrders = await orderService.GetByDriverIdAsync(driverId, cancellationToken);
+    return Results.Ok(new { offers, activeOrders });
+}).RequireAuthorization("DriverPolicy");
+
+app.MapGet("/api/orders/restaurant/queue", async (
+    HttpContext httpContext,
+    IOrderService orderService,
+    CancellationToken cancellationToken) =>
+{
+    if (!Guid.TryParse(httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var restaurantId))
+    {
+        return Results.Unauthorized();
+    }
+
+    return Results.Ok(await orderService.GetByRestaurantIdAsync(restaurantId, cancellationToken));
+}).RequireAuthorization("RestaurantPolicy");
+
+app.MapPost("/api/orders/{id:guid}/driver-response", async (
+    Guid id,
+    DriverOfferResponseRequest request,
+    HttpContext httpContext,
+    IDriverMatchingService matchingService,
+    CancellationToken cancellationToken) =>
+{
+    if (!Guid.TryParse(httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var driverId))
+    {
+        return Results.Unauthorized();
+    }
+
+    var responded = await matchingService.RespondToOfferAsync(id, driverId, request.Accept, cancellationToken);
+    return responded ? Results.Ok() : Results.Conflict(new { error = "The offer is no longer available." });
+}).RequireAuthorization("DriverPolicy");
+
+app.MapPut("/api/orders/{id:guid}/status", async (Guid id, UpdateOrderStatusRequest request, HttpContext httpContext, IOrderService orderService, IOrderEventsService eventsService, CancellationToken cancellationToken) =>
 {
     if (string.IsNullOrWhiteSpace(request.Status))
     {
         return Results.BadRequest(new { error = "Status is required." });
     }
 
-    var order = await orderService.UpdateStatusAsync(id, request.Status.Trim(), cancellationToken);
-    return order is null ? Results.NotFound() : Results.Ok(order);
-}).RequireAuthorization("StaffPolicy");
+    if (!Guid.TryParse(httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var restaurantId))
+    {
+        return Results.Unauthorized();
+    }
+
+    var existingOrder = await orderService.GetByIdAsync(id, cancellationToken);
+    if (existingOrder is null)
+    {
+        return Results.NotFound();
+    }
+
+    if (!existingOrder.Items.Any(item => item.RestaurantId == restaurantId)
+        && !httpContext.User.IsInRole("Admin"))
+    {
+        return Results.Forbid();
+    }
+
+    try
+    {
+        var order = await orderService.UpdateStatusAsync(id, request.Status.Trim(), cancellationToken);
+        if (order is null)
+        {
+            return Results.NotFound();
+        }
+        await eventsService.BroadcastOrderStatusAsync(order, cancellationToken);
+        return Results.Ok(order);
+    }
+    catch (OrderValidationException exception)
+    {
+        return Results.BadRequest(new { error = exception.Message });
+    }
+}).RequireAuthorization("RestaurantPolicy");
+
+app.MapPost("/api/orders/{id:guid}/accept", async (
+    Guid id,
+    HttpContext httpContext,
+    IOrderService orderService,
+    IOrderEventsService eventsService,
+    CancellationToken cancellationToken) =>
+{
+    var userId = httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    if (!Guid.TryParse(userId, out var driverId))
+    {
+        return Results.Unauthorized();
+    }
+
+    try
+    {
+        var order = await orderService.AssignDriverAsync(id, driverId, cancellationToken);
+        if (order is null)
+        {
+            return Results.NotFound();
+        }
+
+        await eventsService.BroadcastOrderStatusAsync(order, cancellationToken);
+        return Results.Ok(order);
+    }
+    catch (OrderValidationException exception)
+    {
+        return Results.BadRequest(new { error = exception.Message });
+    }
+}).RequireAuthorization("DriverPolicy");
+
+app.MapPost("/api/orders/{id:guid}/complete", async (
+    Guid id,
+    HttpContext httpContext,
+    IOrderService orderService,
+    IOrderEventsService eventsService,
+    CancellationToken cancellationToken) =>
+{
+    var userId = httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    if (!Guid.TryParse(userId, out var driverId))
+    {
+        return Results.Unauthorized();
+    }
+
+    try
+    {
+        var order = await orderService.CompleteByDriverAsync(id, driverId, cancellationToken);
+        if (order is null)
+        {
+            return Results.NotFound();
+        }
+
+        await eventsService.BroadcastOrderStatusAsync(order, cancellationToken);
+        return Results.Ok(order);
+    }
+    catch (OrderValidationException exception)
+    {
+        return Results.BadRequest(new { error = exception.Message });
+    }
+}).RequireAuthorization("DriverPolicy");
 
 app.Run();
 

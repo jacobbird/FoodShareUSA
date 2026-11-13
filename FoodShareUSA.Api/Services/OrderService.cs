@@ -13,6 +13,12 @@ public sealed class OrderService(IOrderRepository repository) : IOrderService
         CancellationToken cancellationToken = default) =>
         repository.GetByUserIdAsync(userId, cancellationToken);
 
+    public Task<IReadOnlyList<Order>> GetByRestaurantIdAsync(Guid restaurantId, CancellationToken cancellationToken = default) =>
+        repository.GetByRestaurantIdAsync(restaurantId, cancellationToken);
+
+    public Task<IReadOnlyList<Order>> GetByDriverIdAsync(Guid driverId, CancellationToken cancellationToken = default) =>
+        repository.GetByDriverIdAsync(driverId, cancellationToken);
+
     public async Task<Order> CreateAsync(Order order, CancellationToken cancellationToken = default)
     {
         Validate(order);
@@ -29,7 +35,53 @@ public sealed class OrderService(IOrderRepository repository) : IOrderService
             throw new OrderValidationException("Order status is required.");
         }
 
-        return repository.UpdateStatusAsync(id, status.Trim(), cancellationToken);
+        var normalizedStatus = status.Trim();
+        if (!OrderStatuses.All.Contains(normalizedStatus))
+        {
+            throw new OrderValidationException($"Unsupported order status '{normalizedStatus}'.");
+        }
+
+        return UpdateStatusWithTransitionValidationAsync(id, normalizedStatus, cancellationToken);
+    }
+
+    private async Task<Order?> UpdateStatusWithTransitionValidationAsync(
+        Guid id,
+        string nextStatus,
+        CancellationToken cancellationToken)
+    {
+        var existing = await repository.GetByIdAsync(id, cancellationToken);
+        if (existing is null)
+        {
+            return null;
+        }
+
+        if (!CanTransition(existing.Status, nextStatus))
+        {
+            throw new OrderValidationException(
+                $"Invalid order status transition from '{existing.Status}' to '{nextStatus}'.");
+        }
+
+        return await repository.UpdateStatusAsync(id, nextStatus, cancellationToken);
+    }
+
+    private static bool CanTransition(string currentStatus, string nextStatus)
+    {
+        if (string.Equals(currentStatus, nextStatus, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return currentStatus switch
+        {
+            OrderStatuses.Created => string.Equals(nextStatus, OrderStatuses.AcceptedByRestaurant, StringComparison.OrdinalIgnoreCase),
+            OrderStatuses.AcceptedByRestaurant => string.Equals(nextStatus, OrderStatuses.ReadyForPickup, StringComparison.OrdinalIgnoreCase),
+            OrderStatuses.ReadyForPickup => string.Equals(nextStatus, OrderStatuses.AssignedToDriver, StringComparison.OrdinalIgnoreCase),
+            OrderStatuses.AssignedToDriver => string.Equals(nextStatus, OrderStatuses.InTransit, StringComparison.OrdinalIgnoreCase),
+            OrderStatuses.InTransit => string.Equals(nextStatus, OrderStatuses.Delivered, StringComparison.OrdinalIgnoreCase),
+            OrderStatuses.Delivered => string.Equals(nextStatus, OrderStatuses.Completed, StringComparison.OrdinalIgnoreCase),
+            OrderStatuses.Completed => false,
+            _ => false
+        };
     }
 
     public Task<Order?> UpdatePaymentStatusAsync(
@@ -43,6 +95,98 @@ public sealed class OrderService(IOrderRepository repository) : IOrderService
         }
 
         return repository.UpdatePaymentStatusAsync(id, paymentStatus.Trim(), cancellationToken);
+    }
+
+    public async Task<Order?> AssignDriverAsync(
+        Guid id,
+        Guid driverId,
+        CancellationToken cancellationToken = default)
+    {
+        if (driverId == Guid.Empty)
+        {
+            throw new OrderValidationException("Driver ID is required.");
+        }
+
+        var existing = await repository.GetByIdAsync(id, cancellationToken);
+        if (existing is null)
+        {
+            return null;
+        }
+
+        if (!string.Equals(existing.Status, OrderStatuses.ReadyForPickup, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new OrderValidationException(
+                $"Order must be in '{OrderStatuses.ReadyForPickup}' to accept by driver.");
+        }
+
+        if (existing.DriverAssignment is not null
+            && existing.DriverAssignment.DriverId != driverId)
+        {
+            throw new OrderValidationException("Order is already assigned to another driver.");
+        }
+
+        if (existing.DriverAssignment is not null)
+        {
+            return existing.DriverAssignment.DriverId == driverId
+                ? existing
+                : throw new OrderValidationException("Order is already assigned to another driver.");
+        }
+
+        var assignment = new DriverAssignment(id, driverId, DateTimeOffset.UtcNow);
+        if (!await repository.TryAssignDriverAsync(id, assignment, cancellationToken))
+        {
+            var current = await repository.GetByIdAsync(id, cancellationToken);
+            if (current is null)
+            {
+                return null;
+            }
+
+            if (current.DriverAssignment?.DriverId == driverId)
+            {
+                return current;
+            }
+
+            throw new OrderValidationException("Order is already assigned to another driver or is no longer ready.");
+        }
+
+        return await repository.GetByIdAsync(id, cancellationToken);
+    }
+
+    public async Task<Order?> CompleteByDriverAsync(
+        Guid id,
+        Guid driverId,
+        CancellationToken cancellationToken = default)
+    {
+        if (driverId == Guid.Empty)
+        {
+            throw new OrderValidationException("Driver ID is required.");
+        }
+
+        var existing = await repository.GetByIdAsync(id, cancellationToken);
+        if (existing is null)
+        {
+            return null;
+        }
+
+        if (!string.Equals(existing.Status, OrderStatuses.InTransit, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(existing.Status, OrderStatuses.Delivered, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new OrderValidationException(
+                $"Order must be in '{OrderStatuses.InTransit}' to complete by driver.");
+        }
+
+        if (existing.DriverAssignment is null || existing.DriverAssignment.DriverId != driverId)
+        {
+            throw new OrderValidationException("Order is not assigned to this driver.");
+        }
+
+        var delivered = await repository.UpdateStatusAsync(id, OrderStatuses.Delivered, cancellationToken);
+        if (delivered is null)
+        {
+            return null;
+        }
+
+        return await repository.UpdateStatusAsync(id, OrderStatuses.Completed, cancellationToken);
     }
 
     private static void Validate(Order order)

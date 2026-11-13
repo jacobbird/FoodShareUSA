@@ -23,42 +23,27 @@ namespace FoodShareUSA
 
             builder.Services.AddHttpClient<IRestaurantService, HttpRestaurantService>((serviceProvider, client) =>
             {
-                var baseUrl = serviceProvider.GetRequiredService<IConfiguration>()["ApiSettings:BaseUrl"];
+                client.BaseAddress = GetApiBaseAddress(serviceProvider.GetRequiredService<IConfiguration>());
+            }).AddHttpMessageHandler<AuthTokenHandler>();
 
-                if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri))
-                {
-                    throw new InvalidOperationException("ApiSettings:BaseUrl must be a valid absolute URI.");
-                }
-
-                client.BaseAddress = uri;
+            builder.Services.AddHttpClient<IOrderWorkflowClient, HttpOrderWorkflowClient>((serviceProvider, client) =>
+            {
+                client.BaseAddress = GetApiBaseAddress(serviceProvider.GetRequiredService<IConfiguration>());
             }).AddHttpMessageHandler<AuthTokenHandler>();
 
             builder.Services.AddSingleton<ICartService, CartService>();
+            builder.Services.AddSingleton<IDeviceLocationService, DeviceLocationService>();
             builder.Services.AddSingleton<ITokenStore, SecureTokenStore>();
             builder.Services.AddTransient<AuthTokenHandler>();
 
             builder.Services.AddHttpClient<IAuthClientService, HttpAuthClientService>((serviceProvider, client) =>
             {
-                var baseUrl = serviceProvider.GetRequiredService<IConfiguration>()["ApiSettings:BaseUrl"];
-
-                if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri))
-                {
-                    throw new InvalidOperationException("ApiSettings:BaseUrl must be a valid absolute URI.");
-                }
-
-                client.BaseAddress = uri;
+                client.BaseAddress = GetApiBaseAddress(serviceProvider.GetRequiredService<IConfiguration>());
             });
 
             builder.Services.AddHttpClient<IOrderService, HttpOrderService>((serviceProvider, client) =>
             {
-                var baseUrl = serviceProvider.GetRequiredService<IConfiguration>()["ApiSettings:BaseUrl"];
-
-                if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri))
-                {
-                    throw new InvalidOperationException("ApiSettings:BaseUrl must be a valid absolute URI.");
-                }
-
-                client.BaseAddress = uri;
+                client.BaseAddress = GetApiBaseAddress(serviceProvider.GetRequiredService<IConfiguration>());
             }).AddHttpMessageHandler<AuthTokenHandler>();
 
 #if DEBUG
@@ -66,6 +51,20 @@ namespace FoodShareUSA
 #endif
 
             return builder.Build();
+        }
+
+        private static Uri GetApiBaseAddress(IConfiguration configuration)
+        {
+            var baseUrl = OperatingSystem.IsWindows()
+                ? "http://localhost:62378/"
+                : configuration["ApiSettings:BaseUrl"];
+
+            if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri))
+            {
+                throw new InvalidOperationException("ApiSettings:BaseUrl must be a valid absolute URI.");
+            }
+
+            return uri;
         }
     }
 }

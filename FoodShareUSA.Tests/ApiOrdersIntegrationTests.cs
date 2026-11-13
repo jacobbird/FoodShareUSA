@@ -144,12 +144,13 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
     [Fact]
     public async Task UpdateOrderStatus_ReturnsUpdatedOrder()
     {
+        var restaurantId = await AuthenticateAsync("Restaurant");
         await AuthenticateAsync("User");
         var userId = Guid.NewGuid();
         var request = new CreateOrderRequest(
             userId,
             [new CreateOrderItemRequest(
-                Guid.NewGuid(),
+                restaurantId,
                 Guid.NewGuid(),
                 "Community Kitchen",
                 "Meal",
@@ -161,15 +162,88 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
         Assert.NotNull(created);
 
         await AuthenticateAsync("Restaurant");
-
         using var response = await client.PutAsJsonAsync(
             $"/api/orders/{created.Id}/status",
-            new UpdateOrderStatusRequest("Ready"));
+            new UpdateOrderStatusRequest(OrderStatuses.AcceptedByRestaurant));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var updated = await response.Content.ReadFromJsonAsync<Order>();
         Assert.NotNull(updated);
-        Assert.Equal("Ready", updated.Status);
+        Assert.Equal(OrderStatuses.AcceptedByRestaurant, updated.Status);
+    }
+
+    [Fact]
+    public async Task DriverAcceptAndComplete_TransitionsOrderToCompleted()
+    {
+        var restaurantId = await AuthenticateAsync("Restaurant");
+        await AuthenticateAsync("User");
+        var userId = Guid.NewGuid();
+        var request = new CreateOrderRequest(
+            userId,
+            [new CreateOrderItemRequest(
+                restaurantId,
+                Guid.NewGuid(),
+                "Community Kitchen",
+                "Meal",
+                6m,
+                1)]);
+
+        using var createResponse = await client.PostAsJsonAsync("/api/orders", request);
+        var created = await createResponse.Content.ReadFromJsonAsync<Order>();
+        Assert.NotNull(created);
+
+        await AuthenticateAsync("Restaurant");
+        using var acceptAtRestaurantResponse = await client.PutAsJsonAsync(
+            $"/api/orders/{created.Id}/status",
+            new UpdateOrderStatusRequest(OrderStatuses.AcceptedByRestaurant));
+        Assert.Equal(HttpStatusCode.OK, acceptAtRestaurantResponse.StatusCode);
+        using var restaurantUpdateResponse = await client.PutAsJsonAsync(
+            $"/api/orders/{created.Id}/status",
+            new UpdateOrderStatusRequest(OrderStatuses.ReadyForPickup));
+        Assert.Equal(HttpStatusCode.OK, restaurantUpdateResponse.StatusCode);
+
+        await AuthenticateAsync("Driver");
+        using var acceptResponse = await client.PostAsync($"/api/orders/{created.Id}/accept", content: null);
+        Assert.Equal(HttpStatusCode.OK, acceptResponse.StatusCode);
+        var accepted = await acceptResponse.Content.ReadFromJsonAsync<Order>();
+        Assert.NotNull(accepted);
+        Assert.Equal(OrderStatuses.InTransit, accepted.Status);
+        Assert.NotNull(accepted.DriverAssignment);
+
+        using var completeResponse = await client.PostAsync($"/api/orders/{created.Id}/complete", content: null);
+        Assert.Equal(HttpStatusCode.OK, completeResponse.StatusCode);
+
+        var completed = await completeResponse.Content.ReadFromJsonAsync<Order>();
+        Assert.NotNull(completed);
+        Assert.Equal(OrderStatuses.Completed, completed.Status);
+    }
+
+    [Fact]
+    public async Task UpdateOrderStatus_WithInvalidTransition_ReturnsBadRequest()
+    {
+        var restaurantId = await AuthenticateAsync("Restaurant");
+        await AuthenticateAsync("User");
+        var userId = Guid.NewGuid();
+        var request = new CreateOrderRequest(
+            userId,
+            [new CreateOrderItemRequest(
+                restaurantId,
+                Guid.NewGuid(),
+                "Community Kitchen",
+                "Meal",
+                6m,
+                1)]);
+
+        using var createResponse = await client.PostAsJsonAsync("/api/orders", request);
+        var created = await createResponse.Content.ReadFromJsonAsync<Order>();
+        Assert.NotNull(created);
+
+        await AuthenticateAsync("Restaurant");
+        using var response = await client.PutAsJsonAsync(
+            $"/api/orders/{created.Id}/status",
+            new UpdateOrderStatusRequest(OrderStatuses.InTransit));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]
@@ -293,7 +367,7 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
         return (response.StatusCode, await response.Content.ReadFromJsonAsync<PaymentResult>());
     }
 
-    private async Task AuthenticateAsync(string role)
+    private async Task<Guid> AuthenticateAsync(string role)
     {
         var email = $"{Guid.NewGuid():N}@foodshare.test";
         const string password = "Str0ng!Pass";
@@ -311,5 +385,6 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
         var auth = await loginResponse.Content.ReadFromJsonAsync<AuthResponse>();
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", auth!.AccessToken);
+        return Guid.Parse((await registerResponse.Content.ReadFromJsonAsync<RegisterResponse>())!.UserId);
     }
 }

@@ -10,7 +10,15 @@ public interface IOrderService
 
     Task<IReadOnlyList<Order>> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<Order>> GetByRestaurantIdAsync(Guid restaurantId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Order>> GetByDriverIdAsync(Guid driverId, CancellationToken cancellationToken = default);
+
     Task<Order?> UpdateStatusAsync(Guid id, string status, CancellationToken cancellationToken = default);
+
+    Task<Order?> AssignDriverAsync(Guid id, Guid driverId, CancellationToken cancellationToken = default);
+
+    Task<Order?> CompleteByDriverAsync(Guid id, Guid driverId, CancellationToken cancellationToken = default);
 
     Task<Order?> UpdatePaymentStatusAsync(Guid id, string paymentStatus, CancellationToken cancellationToken = default);
 }

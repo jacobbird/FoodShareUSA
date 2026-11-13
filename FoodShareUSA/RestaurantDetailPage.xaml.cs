@@ -25,4 +25,13 @@ public partial class RestaurantDetailPage : ContentPage, IQueryAttributable
             await ((RestaurantDetailViewModel)BindingContext).LoadAsync(restaurantId);
         }
     }
+
+    private async void OnAddToCartClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: FoodShareUSA.Models.MenuItem menuItem }
+            && BindingContext is RestaurantDetailViewModel viewModel)
+        {
+            await viewModel.AddToCartCommand.ExecuteAsync(menuItem);
+        }
+    }
 }

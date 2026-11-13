@@ -12,4 +12,10 @@ public partial class CartPage : ContentPage
             ?? throw new InvalidOperationException("The MAUI service provider is unavailable.");
         BindingContext = new CartViewModel(services.GetRequiredService<FoodShareUSA.Services.ICartService>());
     }
+
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        ((CartViewModel)BindingContext).Refresh();
+    }
 }

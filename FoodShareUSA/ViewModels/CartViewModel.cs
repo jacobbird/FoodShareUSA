@@ -29,6 +29,8 @@ public sealed class CartViewModel : INotifyPropertyChanged
 
     public string BrowseMessage => "Browse restaurants to find food to share.";
 
+    public string? RestaurantName => Items.FirstOrDefault()?.RestaurantName;
+
     public decimal TotalPrice => cartService.TotalPrice;
 
     public int ItemCount => cartService.ItemCount;
@@ -42,6 +44,8 @@ public sealed class CartViewModel : INotifyPropertyChanged
     public ICommand BrowseRestaurantsCommand { get; }
 
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    public void Refresh() => NotifyCartChanged();
 
     private void Remove(CartItem? item)
     {
@@ -66,5 +70,6 @@ public sealed class CartViewModel : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TotalPrice)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ItemCount)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsEmpty)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RestaurantName)));
     }
 }

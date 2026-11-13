@@ -18,11 +18,6 @@
         Route="Login" />
 
     <ShellContent
-        Title="Restaurant Detail"
-        ContentTemplate="{DataTemplate local:RestaurantDetailPage}"
-        Route="RestaurantDetail" />
-
-    <ShellContent
         Title="Restaurants"
         ContentTemplate="{DataTemplate local:RestaurantListPage}"
         Route="RestaurantList" />

@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using CommunityToolkit.Mvvm.Input;
 using FoodShareUSA.Models;
 using FoodShareUSA.Services;
+using Microsoft.Maui.ApplicationModel;
 using RestaurantMenuItem = FoodShareUSA.Models.MenuItem;
 
 namespace FoodShareUSA.ViewModels;
@@ -23,6 +24,7 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
         this.restaurantService = restaurantService;
         this.cartService = cartService;
         AddToCartCommand = new AsyncRelayCommand<RestaurantMenuItem?>(AddToCartAsync);
+        OpenMapCommand = new AsyncRelayCommand(OpenMapAsync);
         GoBackCommand = new AsyncRelayCommand(GoBackAsync);
     }
 
@@ -55,12 +57,32 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
 
     public IAsyncRelayCommand<RestaurantMenuItem?> AddToCartCommand { get; }
 
+    public IAsyncRelayCommand OpenMapCommand { get; }
+
     public IAsyncRelayCommand GoBackCommand { get; }
 
     public string? CartMessage
     {
         get => cartMessage;
         private set => SetProperty(ref cartMessage, value);
+    }
+
+    private async Task OpenMapAsync()
+    {
+        if (Restaurant is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var destination = Uri.EscapeDataString($"{Restaurant.Name}, {Restaurant.Address}");
+            await Launcher.Default.OpenAsync(new Uri($"https://www.google.com/maps/dir/?api=1&destination={destination}"));
+        }
+        catch (Exception ex) when (ex is FeatureNotSupportedException or InvalidOperationException or UriFormatException)
+        {
+            ErrorMessage = $"Unable to open directions for {Restaurant.Name}.";
+        }
     }
 
     public bool IsBusy
@@ -82,6 +104,23 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
         if (menuItem is null || !menuItem.IsAvailable || Restaurant is null)
         {
             return;
+        }
+
+        var currentRestaurant = cartService.Items.FirstOrDefault()?.RestaurantId;
+        if (currentRestaurant is Guid restaurantId && restaurantId != Restaurant.Id)
+        {
+            var replaceCart = await Shell.Current.DisplayAlert(
+                "Change restaurant?",
+                $"Your cart contains items from {cartService.Items[0].RestaurantName}. Replace them with items from {Restaurant.Name}?",
+                "Replace cart",
+                "Keep current cart");
+
+            if (!replaceCart)
+            {
+                return;
+            }
+
+            cartService.Clear();
         }
 
         cartService.Add(menuItem, Restaurant);

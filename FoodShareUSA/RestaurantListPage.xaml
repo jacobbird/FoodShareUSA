@@ -34,8 +34,7 @@
             Grid.Row="3"
             x:Name="RestaurantsCollection"
             ItemsSource="{Binding Restaurants}"
-            SelectionMode="Single"
-            SelectionChanged="OnRestaurantSelected">
+            SelectionMode="None">
             <CollectionView.EmptyView>
                 <VerticalStackLayout Spacing="8">
                     <Label Text="{Binding ErrorMessage}" TextColor="Red" />
@@ -52,6 +51,16 @@
                                 FontSize="18" />
                             <Label Text="{Binding Availability}" />
                             <Label Text="{Binding Address}" />
+                            <HorizontalStackLayout Spacing="10">
+                                <Button
+                                    Text="View menu"
+                                    Clicked="OnViewRestaurantClicked"
+                                    CommandParameter="{Binding .}" />
+                                <Button
+                                    Text="Show on map"
+                                    Clicked="OnShowOnMapClicked"
+                                    CommandParameter="{Binding .}" />
+                            </HorizontalStackLayout>
                         </VerticalStackLayout>
                     </Border>
                 </DataTemplate>

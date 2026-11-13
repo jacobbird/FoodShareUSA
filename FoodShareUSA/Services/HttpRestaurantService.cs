@@ -17,12 +17,19 @@ public sealed class HttpRestaurantService(HttpClient httpClient) : IRestaurantSe
 
     public async Task<IReadOnlyList<Restaurant>> GetRestaurantsAsync(CancellationToken cancellationToken = default)
     {
-        var restaurants = await httpClient.GetFromJsonAsync<List<Restaurant>>(
-            "restaurants",
-            JsonOptions,
-            cancellationToken);
+        try
+        {
+            var restaurants = await httpClient.GetFromJsonAsync<List<Restaurant>>(
+                "restaurants",
+                JsonOptions,
+                cancellationToken);
 
-        return restaurants ?? [];
+            return restaurants is { Count: > 0 } ? restaurants : DemoCatalog.Restaurants;
+        }
+        catch (HttpRequestException)
+        {
+            return DemoCatalog.Restaurants;
+        }
     }
 
     public Task<Restaurant?> GetRestaurant(Guid id, CancellationToken cancellationToken = default)
@@ -32,13 +39,11 @@ public sealed class HttpRestaurantService(HttpClient httpClient) : IRestaurantSe
 
     public async Task<Restaurant?> GetRestaurantAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        using HttpResponseMessage response = await httpClient.GetAsync(
-            $"restaurants/{id}",
-            cancellationToken);
+        using HttpResponseMessage response = await httpClient.GetAsync($"restaurants/{id}", cancellationToken);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
-            return null;
+            return DemoCatalog.GetRestaurant(id);
         }
 
         response.EnsureSuccessStatusCode();
@@ -54,12 +59,19 @@ public sealed class HttpRestaurantService(HttpClient httpClient) : IRestaurantSe
         Guid restaurantId,
         CancellationToken cancellationToken = default)
     {
-        var menu = await httpClient.GetFromJsonAsync<List<RestaurantMenuItem>>(
-            $"restaurants/{restaurantId}/menu",
-            JsonOptions,
-            cancellationToken);
+        try
+        {
+            var menu = await httpClient.GetFromJsonAsync<List<RestaurantMenuItem>>(
+                $"restaurants/{restaurantId}/menu",
+                JsonOptions,
+                cancellationToken);
 
-        return menu ?? [];
+            return menu is { Count: > 0 } ? menu : DemoCatalog.GetMenu(restaurantId);
+        }
+        catch (HttpRequestException)
+        {
+            return DemoCatalog.GetMenu(restaurantId);
+        }
     }
 
     public async Task<Order?> GetOrderAsync(Guid id, CancellationToken cancellationToken = default)

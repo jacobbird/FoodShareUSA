@@ -22,16 +22,19 @@ public partial class RestaurantListPage : ContentPage
         await ((RestaurantListViewModel)BindingContext).LoadAsync();
     }
 
-    private async void OnRestaurantSelected(object? sender, SelectionChangedEventArgs e)
+    private async void OnViewRestaurantClicked(object? sender, EventArgs e)
     {
-        if (e.CurrentSelection.FirstOrDefault() is Restaurant restaurant)
+        if (sender is Button { CommandParameter: Restaurant restaurant })
         {
-            if (sender is CollectionView collectionView)
-            {
-                collectionView.SelectedItem = null;
-            }
-
             await ((RestaurantListViewModel)BindingContext).SelectRestaurantCommand.ExecuteAsync(restaurant);
+        }
+    }
+
+    private async void OnShowOnMapClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { CommandParameter: Restaurant restaurant })
+        {
+            await ((RestaurantListViewModel)BindingContext).OpenMapCommand.ExecuteAsync(restaurant);
         }
     }
 }

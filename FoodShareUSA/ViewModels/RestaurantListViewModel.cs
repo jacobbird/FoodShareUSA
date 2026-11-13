@@ -4,6 +4,8 @@ using System.Runtime.CompilerServices;
 using CommunityToolkit.Mvvm.Input;
 using FoodShareUSA.Models;
 using FoodShareUSA.Services;
+using Microsoft.Maui.ApplicationModel;
+using Microsoft.Maui.Devices.Sensors;
 
 namespace FoodShareUSA.ViewModels;
 
@@ -17,6 +19,7 @@ public sealed class RestaurantListViewModel : INotifyPropertyChanged
     {
         this.restaurantService = restaurantService;
         SelectRestaurantCommand = new AsyncRelayCommand<Restaurant>(SelectRestaurantAsync);
+        OpenMapCommand = new AsyncRelayCommand<Restaurant>(OpenMapAsync);
     }
 
     public string Title => "Restaurants";
@@ -26,6 +29,8 @@ public sealed class RestaurantListViewModel : INotifyPropertyChanged
     public ObservableCollection<Restaurant> Restaurants { get; } = [];
 
     public IAsyncRelayCommand<Restaurant> SelectRestaurantCommand { get; }
+
+    public IAsyncRelayCommand<Restaurant> OpenMapCommand { get; }
 
     public bool IsBusy
     {
@@ -49,6 +54,27 @@ public sealed class RestaurantListViewModel : INotifyPropertyChanged
         }
 
         await Shell.Current.GoToAsync($"RestaurantDetail?restaurantId={restaurant.Id}");
+    }
+
+    private async Task OpenMapAsync(Restaurant? restaurant)
+    {
+        if (restaurant is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await Map.Default.OpenAsync(new Placemark { Thoroughfare = restaurant.Address }, new MapLaunchOptions
+            {
+                Name = restaurant.Name,
+                NavigationMode = NavigationMode.None
+            });
+        }
+        catch (Exception ex) when (ex is FeatureNotSupportedException or InvalidOperationException)
+        {
+            ErrorMessage = $"Unable to open the map for {restaurant.Name}.";
+        }
     }
 
     public async Task LoadAsync(CancellationToken cancellationToken = default)

@@ -68,11 +68,12 @@ public sealed class OrderServiceTests : IAsyncLifetime
     {
         var order = await service.CreateAsync(CreateOrder(total: 15m));
 
-        var updated = await service.UpdateStatusAsync(order.Id, "Ready");
+        await service.UpdateStatusAsync(order.Id, OrderStatuses.AcceptedByRestaurant);
+        var updated = await service.UpdateStatusAsync(order.Id, OrderStatuses.ReadyForPickup);
 
         Assert.NotNull(updated);
-        Assert.Equal("Ready", updated.Status);
-        Assert.Equal("Ready", (await service.GetByIdAsync(order.Id))!.Status);
+        Assert.Equal(OrderStatuses.ReadyForPickup, updated.Status);
+        Assert.Equal(OrderStatuses.ReadyForPickup, (await service.GetByIdAsync(order.Id))!.Status);
     }
 
     private static Order CreateOrder(decimal total, int quantity = 1)
@@ -97,3 +98,5 @@ public sealed class OrderServiceTests : IAsyncLifetime
             total);
     }
 }
+
+

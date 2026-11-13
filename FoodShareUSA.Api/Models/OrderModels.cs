@@ -14,7 +14,9 @@ public sealed record Order
         DateTimeOffset createdAt,
         decimal totalPrice,
         Address? pickupAddress = null,
-        string paymentStatus = PaymentStatuses.Pending)
+        string paymentStatus = PaymentStatuses.Pending,
+        double? pickupLatitude = null,
+        double? pickupLongitude = null)
     {
         Id = id;
         UserId = userId;
@@ -24,6 +26,8 @@ public sealed record Order
         TotalPrice = totalPrice;
         PickupAddress = pickupAddress;
         PaymentStatus = paymentStatus;
+        PickupLatitude = pickupLatitude;
+        PickupLongitude = pickupLongitude;
     }
 
     public Guid Id { get; init; }
@@ -33,8 +37,33 @@ public sealed record Order
     public DateTimeOffset CreatedAt { get; init; }
     public decimal TotalPrice { get; init; }
     public Address? PickupAddress { get; init; }
+    public double? PickupLatitude { get; init; }
+    public double? PickupLongitude { get; init; }
     public string PaymentStatus { get; set; } = PaymentStatuses.Pending;
+    public DriverAssignment? DriverAssignment { get; set; }
     public int? CustomerId { get; init; }
+}
+
+public static class OrderStatuses
+{
+    public const string Created = "Created";
+    public const string AcceptedByRestaurant = "AcceptedByRestaurant";
+    public const string ReadyForPickup = "ReadyForPickup";
+    public const string AssignedToDriver = "AssignedToDriver";
+    public const string InTransit = "InTransit";
+    public const string Delivered = "Delivered";
+    public const string Completed = "Completed";
+
+    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        Created,
+        AcceptedByRestaurant,
+        ReadyForPickup,
+        AssignedToDriver,
+        InTransit,
+        Delivered,
+        Completed
+    };
 }
 
 public static class PaymentStatuses
@@ -45,6 +74,11 @@ public static class PaymentStatuses
 }
 
 public sealed record ProcessPaymentRequest(string PaymentMethod = "Stub");
+
+public sealed record DriverAssignment(
+    Guid OrderId,
+    Guid DriverId,
+    DateTimeOffset AssignedAt);
 
 public sealed record PaymentResult(
     Guid PaymentId,
@@ -59,6 +93,8 @@ public sealed record CreateOrderRequest(
     Address? PickupAddress = null)
 {
     public int? CustomerId { get; init; }
+    public double? PickupLatitude { get; init; }
+    public double? PickupLongitude { get; init; }
 }
 
 public sealed record CreateOrderItemRequest(

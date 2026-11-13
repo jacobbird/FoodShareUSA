@@ -16,6 +16,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
+    public DbSet<DriverLocation> DriverLocations => Set<DriverLocation>();
+
+    public DbSet<DriverAvailability> DriverAvailability => Set<DriverAvailability>();
+
+    public DbSet<DriverOffer> DriverOffers => Set<DriverOffer>();
+
+    public DbSet<RestaurantCatalog> Restaurants => Set<RestaurantCatalog>();
+
+    public DbSet<MenuCatalogItem> MenuItems => Set<MenuCatalogItem>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -28,6 +38,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         order.Property(entity => entity.CreatedAt).IsRequired();
         order.Property(entity => entity.TotalPrice).HasPrecision(18, 2).IsRequired();
         order.Property(entity => entity.PaymentStatus).IsRequired();
+        order.Property(entity => entity.PickupLatitude);
+        order.Property(entity => entity.PickupLongitude);
+        order.OwnsOne(entity => entity.DriverAssignment);
         order.OwnsOne(entity => entity.PickupAddress);
         order.Ignore(entity => entity.Items);
 
@@ -40,6 +53,42 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         orderItem.Property(entity => entity.Quantity).IsRequired();
         orderItem.Ignore(entity => entity.TotalPrice);
         orderItem.HasIndex(entity => entity.OrderId);
+
+        var driverLocation = modelBuilder.Entity<DriverLocation>();
+        driverLocation.HasKey(entity => entity.Id);
+        driverLocation.Property(entity => entity.DriverId).IsRequired();
+        driverLocation.Property(entity => entity.OrderId).IsRequired();
+        driverLocation.Property(entity => entity.Timestamp).IsRequired();
+        driverLocation.HasIndex(entity => new { entity.DriverId, entity.Timestamp });
+        driverLocation.HasIndex(entity => new { entity.OrderId, entity.Timestamp });
+
+        var driverAvailability = modelBuilder.Entity<DriverAvailability>();
+        driverAvailability.HasKey(entity => entity.DriverId);
+        driverAvailability.Property(entity => entity.Latitude).IsRequired();
+        driverAvailability.Property(entity => entity.Longitude).IsRequired();
+        driverAvailability.Property(entity => entity.UpdatedAt).IsRequired();
+        driverAvailability.HasIndex(entity => entity.UpdatedAt);
+
+        var driverOffer = modelBuilder.Entity<DriverOffer>();
+        driverOffer.HasKey(entity => entity.Id);
+        driverOffer.Property(entity => entity.Status).IsRequired();
+        driverOffer.Property(entity => entity.OfferedAt).IsRequired();
+        driverOffer.HasIndex(entity => new { entity.OrderId, entity.DriverId }).IsUnique();
+        driverOffer.HasIndex(entity => new { entity.DriverId, entity.Status, entity.OfferedAt });
+
+        var restaurant = modelBuilder.Entity<RestaurantCatalog>();
+        restaurant.HasKey(entity => entity.Id);
+        restaurant.Property(entity => entity.Name).IsRequired();
+        restaurant.Property(entity => entity.Description).IsRequired();
+        restaurant.Property(entity => entity.Address).IsRequired();
+        restaurant.Property(entity => entity.Availability).IsRequired();
+
+        var menuItem = modelBuilder.Entity<MenuCatalogItem>();
+        menuItem.HasKey(entity => entity.Id);
+        menuItem.Property(entity => entity.Name).IsRequired();
+        menuItem.Property(entity => entity.Description).IsRequired();
+        menuItem.Property(entity => entity.Price).HasPrecision(18, 2).IsRequired();
+        menuItem.HasIndex(entity => entity.RestaurantId);
 
         var payment = modelBuilder.Entity<PaymentRecord>();
         payment.HasKey(entity => entity.IdempotencyKey);

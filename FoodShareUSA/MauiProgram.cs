@@ -32,6 +32,7 @@ namespace FoodShareUSA
             }).AddHttpMessageHandler<AuthTokenHandler>();
 
             builder.Services.AddSingleton<ICartService, CartService>();
+            builder.Services.AddSingleton<IPickupScheduleService, SqlitePickupScheduleService>();
             builder.Services.AddSingleton<IDeviceLocationService, DeviceLocationService>();
             builder.Services.AddSingleton<ITokenStore, SecureTokenStore>();
             builder.Services.AddTransient<AuthTokenHandler>();

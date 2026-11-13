@@ -11,7 +11,7 @@ namespace FoodShareUSA.ViewModels;
 
 public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
 {
-    private readonly IRestaurantService restaurantService;
+    private readonly IPickupScheduleService pickupScheduleService;
     private readonly ICartService cartService;
     private Restaurant? restaurant;
     private bool isBusy;
@@ -19,11 +19,12 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
     private string? cartMessage;
     private int cartItemCount;
 
-    public RestaurantDetailViewModel(IRestaurantService restaurantService, ICartService cartService)
+    public RestaurantDetailViewModel(IPickupScheduleService pickupScheduleService, ICartService cartService)
     {
-        this.restaurantService = restaurantService;
+        this.pickupScheduleService = pickupScheduleService;
         this.cartService = cartService;
         AddToCartCommand = new AsyncRelayCommand<RestaurantMenuItem?>(AddToCartAsync);
+        ViewCartCommand = new AsyncRelayCommand(ViewCartAsync);
         OpenMapCommand = new AsyncRelayCommand(OpenMapAsync);
         GoBackCommand = new AsyncRelayCommand(GoBackAsync);
     }
@@ -56,6 +57,8 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
     public ObservableCollection<RestaurantMenuItem> Menu { get; } = [];
 
     public IAsyncRelayCommand<RestaurantMenuItem?> AddToCartCommand { get; }
+
+    public IAsyncRelayCommand ViewCartCommand { get; }
 
     public IAsyncRelayCommand OpenMapCommand { get; }
 
@@ -129,6 +132,11 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
         await Task.CompletedTask;
     }
 
+    private static Task ViewCartAsync()
+    {
+        return Shell.Current.GoToAsync("//Cart");
+    }
+
     private static async Task GoBackAsync()
     {
         if (Shell.Current.Navigation.NavigationStack.Count > 1)
@@ -149,7 +157,7 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
 
         try
         {
-            Restaurant = await restaurantService.GetRestaurantAsync(restaurantId, cancellationToken);
+            Restaurant = await pickupScheduleService.GetRestaurantAsync(restaurantId, cancellationToken);
             Menu.Clear();
 
             if (Restaurant is null)
@@ -158,7 +166,7 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
                 return;
             }
 
-            var menu = await restaurantService.GetMenuAsync(restaurantId, cancellationToken);
+            var menu = await pickupScheduleService.GetMenuAsync(restaurantId, cancellationToken);
             foreach (var menuItem in menu)
             {
                 Menu.Add(menuItem);

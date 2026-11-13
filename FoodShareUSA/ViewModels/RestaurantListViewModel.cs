@@ -11,13 +11,13 @@ namespace FoodShareUSA.ViewModels;
 
 public sealed class RestaurantListViewModel : INotifyPropertyChanged
 {
-    private readonly IRestaurantService restaurantService;
+    private readonly IPickupScheduleService pickupScheduleService;
     private bool isBusy;
     private string? errorMessage;
 
-    public RestaurantListViewModel(IRestaurantService restaurantService)
+    public RestaurantListViewModel(IPickupScheduleService pickupScheduleService)
     {
-        this.restaurantService = restaurantService;
+        this.pickupScheduleService = pickupScheduleService;
         SelectRestaurantCommand = new AsyncRelayCommand<Restaurant>(SelectRestaurantAsync);
         OpenMapCommand = new AsyncRelayCommand<Restaurant>(OpenMapAsync);
     }
@@ -77,7 +77,7 @@ public sealed class RestaurantListViewModel : INotifyPropertyChanged
         }
     }
 
-    public async Task LoadAsync(CancellationToken cancellationToken = default)
+    public async Task LoadAsync(Guid? restaurantId = null, CancellationToken cancellationToken = default)
     {
         if (IsBusy)
         {
@@ -89,7 +89,12 @@ public sealed class RestaurantListViewModel : INotifyPropertyChanged
 
         try
         {
-            var restaurants = await restaurantService.GetRestaurantsAsync(cancellationToken);
+            var restaurants = await pickupScheduleService.GetRestaurantsAsync(cancellationToken);
+            if (restaurantId is Guid selectedId)
+            {
+                restaurants = restaurants.Where(restaurant => restaurant.Id == selectedId).ToArray();
+            }
+
             Restaurants.Clear();
 
             foreach (var restaurant in restaurants)

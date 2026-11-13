@@ -25,6 +25,10 @@
                     Text="{Binding Description}"
                     Style="{StaticResource SubHeadline}"
                     SemanticProperties.HeadingLevel="Level2" />
+
+                <Button
+                    Text="Schedule a Pickup"
+                    Command="{Binding SchedulePickupCommand}" />
             </VerticalStackLayout>
         </ScrollView>
     </Grid>

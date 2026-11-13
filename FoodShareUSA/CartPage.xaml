@@ -25,13 +25,31 @@
                     Style="{StaticResource SubHeadline}"
                     SemanticProperties.HeadingLevel="Level2" />
 
-                <Border Padding="16">
-                    <VerticalStackLayout Spacing="10">
-                        <Label Text="{Binding EmptyMessage}" FontAttributes="Bold" />
-                        <Label Text="{Binding BrowseMessage}" />
-                        <Button Text="Browse restaurants" />
-                    </VerticalStackLayout>
-                </Border>
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="{Binding EmptyMessage}" FontAttributes="Bold" IsVisible="{Binding IsEmpty}" />
+                    <Label Text="{Binding BrowseMessage}" IsVisible="{Binding IsEmpty}" />
+                    <Button Text="Browse restaurants" Command="{Binding BrowseRestaurantsCommand}" IsVisible="{Binding IsEmpty}" />
+                    <CollectionView ItemsSource="{Binding Items}" IsVisible="{Binding IsEmpty, Converter={StaticResource InverseBoolConverter}}" SelectionMode="None">
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate>
+                                <Border Padding="12" Margin="0,0,0,8">
+                                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4">
+                                        <Label Grid.Row="0" Text="{Binding Name}" FontAttributes="Bold" />
+                                        <Label Grid.Row="0" Grid.Column="1" Text="{Binding TotalPrice, StringFormat='{}{0:C}'}" />
+                                        <Label Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Quantity, StringFormat='Quantity: {0}'}" />
+                                        <Label Grid.Row="2" Text="{Binding UnitPrice, StringFormat='{}{0:C} each'}" />
+                                        <Button Grid.Row="2" Grid.Column="1" Text="Remove" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.RemoveCommand}" CommandParameter="{Binding .}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsEmpty, Converter={StaticResource InverseBoolConverter}}">
+                        <Label Text="{Binding ItemCount, StringFormat='Items: {0}'}" FontAttributes="Bold" />
+                        <Label Grid.Column="1" Text="{Binding TotalPrice, StringFormat='Total: {0:C}'}" FontAttributes="Bold" />
+                    </Grid>
+                    <Button Text="Checkout" Command="{Binding CheckoutCommand}" IsVisible="{Binding IsEmpty, Converter={StaticResource InverseBoolConverter}}" />
+                </VerticalStackLayout>
             </VerticalStackLayout>
         </ScrollView>
     </Grid>

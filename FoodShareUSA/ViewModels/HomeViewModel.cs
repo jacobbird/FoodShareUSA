@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Windows.Input;
 
 namespace FoodShareUSA.ViewModels;
 
@@ -7,6 +8,11 @@ public sealed class HomeViewModel : INotifyPropertyChanged
 {
     private string title = "Welcome to FoodShareUSA";
     private string description = "Find and share food with your community.";
+
+    public HomeViewModel()
+    {
+        SchedulePickupCommand = new Command(async () => await Shell.Current.GoToAsync("//SchedulePickup"));
+    }
 
     public string Title
     {
@@ -19,6 +25,8 @@ public sealed class HomeViewModel : INotifyPropertyChanged
         get => description;
         set => SetProperty(ref description, value);
     }
+
+    public ICommand SchedulePickupCommand { get; }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 

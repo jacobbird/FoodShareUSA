@@ -17,8 +17,8 @@
         ContentTemplate="{DataTemplate local:LoginPage}"
         Route="Login" />
 
-    <ShellContent
-        Title="Restaurants"
+    <ShellContent Title="Schedule a Pickup" ContentTemplate="{DataTemplate local:SchedulePickupPage}" Route="SchedulePickup" />
+    <ShellContent Title="Restaurants"
         ContentTemplate="{DataTemplate local:RestaurantListPage}"
         Route="RestaurantList" />
 

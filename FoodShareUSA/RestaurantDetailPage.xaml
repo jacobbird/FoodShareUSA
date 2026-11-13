@@ -8,7 +8,7 @@
         <BackButtonBehavior Command="{Binding GoBackCommand}" />
     </Shell.BackButtonBehavior>
 
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="0">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" RowSpacing="8">
         <Image
             Grid.RowSpan="6"
             Source="produce.jpg"
@@ -47,8 +47,10 @@
             Style="{StaticResource SubHeadline}"
             SemanticProperties.HeadingLevel="Level2" />
 
+        <Button Grid.Row="4" Text="View Cart" Command="{Binding ViewCartCommand}" HorizontalOptions="Fill" />
+
         <CollectionView
-            Grid.Row="4"
+            Grid.Row="5"
             Margin="0"
             ItemsSource="{Binding Menu}">
             <CollectionView.EmptyView>

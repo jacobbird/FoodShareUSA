@@ -13,7 +13,7 @@ public partial class RestaurantDetailPage : ContentPage, IQueryAttributable
             ?? throw new InvalidOperationException("The MAUI service provider is unavailable.");
 
         BindingContext = new RestaurantDetailViewModel(
-            services.GetRequiredService<IRestaurantService>(),
+            services.GetRequiredService<IPickupScheduleService>(),
             services.GetRequiredService<ICartService>());
     }
 

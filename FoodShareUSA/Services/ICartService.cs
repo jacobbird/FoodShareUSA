@@ -11,6 +11,8 @@ public interface ICartService
 
     decimal TotalPrice { get; }
 
+    decimal TotalWeight { get; }
+
     int ItemCount { get; }
 
     event EventHandler? Changed;

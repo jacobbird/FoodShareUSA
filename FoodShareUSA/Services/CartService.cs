@@ -30,6 +30,8 @@ public sealed class CartService : ICartService
 
     public decimal TotalPrice => items.Sum(item => item.TotalPrice);
 
+    public decimal TotalWeight => items.Sum(item => item.TotalWeight);
+
     public int ItemCount => items.Sum(item => item.Quantity);
 
     public event EventHandler? Changed;
@@ -52,7 +54,8 @@ public sealed class CartService : ICartService
                     menuItem.Id,
                     restaurant.Name,
                     menuItem.Name,
-                    menuItem.Price));
+                    menuItem.UnitPrice,
+                    UnitWeight: menuItem.Weight));
             }
 
             Persist();
@@ -77,7 +80,7 @@ public sealed class CartService : ICartService
 
             if (existing is null)
             {
-                items.Add(new CartItem(Guid.NewGuid(), restaurant.Id, menuItem.Id, restaurant.Name, menuItem.Name, menuItem.Price));
+                items.Add(new CartItem(Guid.NewGuid(), restaurant.Id, menuItem.Id, restaurant.Name, menuItem.Name, menuItem.UnitPrice, UnitWeight: menuItem.Weight));
             }
             else
             {
@@ -174,8 +177,8 @@ public sealed class CartService : ICartService
             using var insert = connection.CreateCommand();
             insert.Transaction = transaction;
             insert.CommandText = """
-                INSERT INTO CartItems (Id, RestaurantId, MenuItemId, RestaurantName, Name, UnitPrice, Quantity)
-                VALUES ($id, $restaurantId, $menuItemId, $restaurantName, $name, $unitPrice, $quantity);
+                INSERT INTO CartItems (Id, RestaurantId, MenuItemId, RestaurantName, Name, UnitPrice, Quantity, UnitWeight)
+                VALUES ($id, $restaurantId, $menuItemId, $restaurantName, $name, $unitPrice, $quantity, $unitWeight);
                 """;
             insert.Parameters.AddWithValue("$id", item.Id.ToString());
             insert.Parameters.AddWithValue("$restaurantId", item.RestaurantId.ToString());
@@ -184,6 +187,7 @@ public sealed class CartService : ICartService
             insert.Parameters.AddWithValue("$name", item.Name);
             insert.Parameters.AddWithValue("$unitPrice", item.UnitPrice);
             insert.Parameters.AddWithValue("$quantity", item.Quantity);
+            insert.Parameters.AddWithValue("$unitWeight", item.UnitWeight);
             insert.ExecuteNonQuery();
         }
 
@@ -196,7 +200,7 @@ public sealed class CartService : ICartService
         connection.Open();
         using (var command = connection.CreateCommand())
         {
-            command.CommandText = "SELECT Id, RestaurantId, MenuItemId, RestaurantName, Name, UnitPrice, Quantity FROM CartItems ORDER BY rowid;";
+            command.CommandText = "SELECT Id, RestaurantId, MenuItemId, RestaurantName, Name, UnitPrice, Quantity, UnitWeight FROM CartItems ORDER BY rowid;";
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
@@ -207,7 +211,8 @@ public sealed class CartService : ICartService
                     reader.GetString(3),
                     reader.GetString(4),
                     reader.GetDecimal(5),
-                    reader.GetInt32(6)));
+                    reader.GetInt32(6),
+                    reader.GetDecimal(7)));
             }
         }
 
@@ -230,10 +235,33 @@ public sealed class CartService : ICartService
                 RestaurantName TEXT NOT NULL,
                 Name TEXT NOT NULL,
                 UnitPrice TEXT NOT NULL,
-                Quantity INTEGER NOT NULL
+                Quantity INTEGER NOT NULL,
+                UnitWeight TEXT NOT NULL DEFAULT '40'
             );
             """;
         command.ExecuteNonQuery();
+
+        var hasUnitWeight = false;
+        using (var inspect = connection.CreateCommand())
+        {
+            inspect.CommandText = "PRAGMA table_info(CartItems);";
+            using var reader = inspect.ExecuteReader();
+            while (reader.Read())
+            {
+                if (string.Equals(reader.GetString(1), "UnitWeight", StringComparison.OrdinalIgnoreCase))
+                {
+                    hasUnitWeight = true;
+                    break;
+                }
+            }
+        }
+
+        if (!hasUnitWeight)
+        {
+            using var alter = connection.CreateCommand();
+            alter.CommandText = "ALTER TABLE CartItems ADD COLUMN UnitWeight TEXT NOT NULL DEFAULT '40';";
+            alter.ExecuteNonQuery();
+        }
     }
 
     private void MigratePreferencesCart()

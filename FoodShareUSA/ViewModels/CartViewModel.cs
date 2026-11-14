@@ -35,6 +35,8 @@ public sealed class CartViewModel : INotifyPropertyChanged
 
     public decimal TotalPrice => cartService.TotalPrice;
 
+    public decimal TotalWeight => cartService.TotalWeight;
+
     public int ItemCount => cartService.ItemCount;
 
     public bool IsEmpty => Items.Count == 0;
@@ -90,6 +92,7 @@ public sealed class CartViewModel : INotifyPropertyChanged
     private void NotifyCartChanged()
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TotalPrice)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TotalWeight)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ItemCount)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsEmpty)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RestaurantName)));

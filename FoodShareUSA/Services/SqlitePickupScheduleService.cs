@@ -122,7 +122,7 @@ public sealed class SqlitePickupScheduleService : IPickupScheduleService
         using var connection = new SqliteConnection(connectionString);
         connection.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT Id, Name, Description, Price, IsAvailable, Category FROM MenuItems WHERE RestaurantId = $restaurantId ORDER BY Name;";
+        command.CommandText = "SELECT Id, Name, Description, Weight, UnitPrice, IsAvailable, Category FROM MenuItems WHERE RestaurantId = $restaurantId ORDER BY Name;";
         command.Parameters.AddWithValue("$restaurantId", restaurantId.ToString());
         using var reader = command.ExecuteReader();
         var menu = new List<RestaurantMenuItem>();
@@ -133,8 +133,9 @@ public sealed class SqlitePickupScheduleService : IPickupScheduleService
                 reader.GetString(1),
                 reader.GetString(2),
                 decimal.Parse(reader.GetString(3), System.Globalization.CultureInfo.InvariantCulture),
-                reader.GetInt32(4) != 0,
-                reader.GetString(5)));
+                decimal.Parse(reader.GetString(4), System.Globalization.CultureInfo.InvariantCulture),
+                reader.GetInt32(5) != 0,
+                reader.GetString(6)));
         }
 
         return Task.FromResult<IReadOnlyList<RestaurantMenuItem>>(menu);
@@ -169,10 +170,15 @@ public sealed class SqlitePickupScheduleService : IPickupScheduleService
                 RestaurantId TEXT NOT NULL,
                 Name TEXT NOT NULL,
                 Description TEXT NOT NULL,
-                Price TEXT NOT NULL,
+                Weight TEXT NOT NULL,
+                UnitPrice TEXT NOT NULL,
                 IsAvailable INTEGER NOT NULL,
                 Category TEXT NOT NULL DEFAULT 'Non-Food',
                 FOREIGN KEY (RestaurantId) REFERENCES Restaurants(Id)
+            );
+            CREATE TABLE IF NOT EXISTS AppMetadata (
+                Key TEXT NOT NULL PRIMARY KEY,
+                Value TEXT NOT NULL
             );
             """;
         command.ExecuteNonQuery();
@@ -199,6 +205,54 @@ public sealed class SqlitePickupScheduleService : IPickupScheduleService
             }
         }
 
+        var menuColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var inspectMenuColumns = connection.CreateCommand())
+        {
+            inspectMenuColumns.CommandText = "PRAGMA table_info(MenuItems);";
+            using var reader = inspectMenuColumns.ExecuteReader();
+            while (reader.Read())
+            {
+                menuColumns.Add(reader.GetString(1));
+            }
+        }
+
+        if (!menuColumns.Contains("UnitPrice") && menuColumns.Contains("Price"))
+        {
+            using var alter = connection.CreateCommand();
+            alter.CommandText = "ALTER TABLE MenuItems RENAME COLUMN Price TO UnitPrice;";
+            alter.ExecuteNonQuery();
+            menuColumns.Add("UnitPrice");
+        }
+
+        if (!menuColumns.Contains("UnitPrice"))
+        {
+            using var alter = connection.CreateCommand();
+            alter.CommandText = "ALTER TABLE MenuItems ADD COLUMN UnitPrice TEXT NOT NULL DEFAULT '0';";
+            alter.ExecuteNonQuery();
+        }
+
+        if (!menuColumns.Contains("Weight"))
+        {
+            using var alter = connection.CreateCommand();
+            alter.CommandText = "ALTER TABLE MenuItems ADD COLUMN Weight TEXT NOT NULL DEFAULT '0';";
+            alter.ExecuteNonQuery();
+        }
+
+        const string menuCatalogVersion = "4";
+        bool shouldResetMenuCatalog;
+        using (var catalogVersionCommand = connection.CreateCommand())
+        {
+            catalogVersionCommand.CommandText = "SELECT Value FROM AppMetadata WHERE Key = 'DemoMenuCatalogVersion';";
+            var storedMenuCatalogVersion = catalogVersionCommand.ExecuteScalar() as string;
+            shouldResetMenuCatalog = !string.Equals(storedMenuCatalogVersion, menuCatalogVersion, StringComparison.Ordinal);
+        }
+
+        if (shouldResetMenuCatalog)
+        {
+            using var deleteMenuItems = connection.CreateCommand();
+            deleteMenuItems.CommandText = "DELETE FROM MenuItems;";
+            deleteMenuItems.ExecuteNonQuery();
+        }
         using var seed = connection.CreateCommand();
         seed.CommandText = """
             INSERT OR IGNORE INTO Restaurants (Id, Name, Description, Address, Availability)
@@ -221,14 +275,15 @@ public sealed class SqlitePickupScheduleService : IPickupScheduleService
 
         using var menuSeed = connection.CreateCommand();
         menuSeed.CommandText = """
-            INSERT OR IGNORE INTO MenuItems (Id, RestaurantId, Name, Description, Price, IsAvailable, Category)
-            VALUES ($id, $restaurantId, $name, $description, $price, $isAvailable, $category);
+            INSERT OR IGNORE INTO MenuItems (Id, RestaurantId, Name, Description, Weight, UnitPrice, IsAvailable, Category)
+            VALUES ($id, $restaurantId, $name, $description, $weight, $unitPrice, $isAvailable, $category);
             """;
         var menuId = menuSeed.Parameters.Add("$id", SqliteType.Text);
         var restaurantId = menuSeed.Parameters.Add("$restaurantId", SqliteType.Text);
         var menuName = menuSeed.Parameters.Add("$name", SqliteType.Text);
         var menuDescription = menuSeed.Parameters.Add("$description", SqliteType.Text);
-        var price = menuSeed.Parameters.Add("$price", SqliteType.Text);
+        var weight = menuSeed.Parameters.Add("$weight", SqliteType.Text);
+        var unitPrice = menuSeed.Parameters.Add("$unitPrice", SqliteType.Text);
         var isAvailable = menuSeed.Parameters.Add("$isAvailable", SqliteType.Integer);
         var category = menuSeed.Parameters.Add("$category", SqliteType.Text);
         foreach (var restaurant in DemoCatalog.Restaurants)
@@ -239,34 +294,31 @@ public sealed class SqlitePickupScheduleService : IPickupScheduleService
                 restaurantId.Value = restaurant.Id.ToString();
                 menuName.Value = item.Name;
                 menuDescription.Value = item.Description;
-                price.Value = item.Price.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                weight.Value = item.Weight.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                unitPrice.Value = item.UnitPrice.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 isAvailable.Value = item.IsAvailable ? 1 : 0;
                 category.Value = item.Category;
                 menuSeed.ExecuteNonQuery();
 
                 using var updateCategory = connection.CreateCommand();
-                updateCategory.CommandText = "UPDATE MenuItems SET Name = $name, Category = $category WHERE Id = $id;";
+                updateCategory.CommandText = "UPDATE MenuItems SET Name = $name, Description = $description, Weight = $weight, UnitPrice = $unitPrice, IsAvailable = $isAvailable, Category = $category WHERE Id = $id;";
                 updateCategory.Parameters.AddWithValue("$name", item.Name);
+                updateCategory.Parameters.AddWithValue("$description", item.Description);
+                updateCategory.Parameters.AddWithValue("$weight", item.Weight.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                updateCategory.Parameters.AddWithValue("$unitPrice", item.UnitPrice.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                updateCategory.Parameters.AddWithValue("$isAvailable", item.IsAvailable ? 1 : 0);
                 updateCategory.Parameters.AddWithValue("$category", item.Category);
                 updateCategory.Parameters.AddWithValue("$id", item.Id.ToString());
                 updateCategory.ExecuteNonQuery();
             }
         }
 
-        var bananaBox = DemoCatalog.GetMenu(DemoCatalog.Restaurants[1].Id)
-            .First(item => item.Name == "Banana Box");
-        using var seedBananaBox = connection.CreateCommand();
-        seedBananaBox.CommandText = """
-            INSERT OR IGNORE INTO MenuItems (Id, RestaurantId, Name, Description, Price, IsAvailable, Category)
-            VALUES ($id, $restaurantId, $name, $description, $price, $isAvailable, $category);
-            """;
-        seedBananaBox.Parameters.AddWithValue("$id", bananaBox.Id.ToString());
-        seedBananaBox.Parameters.AddWithValue("$restaurantId", DemoCatalog.Restaurants[1].Id.ToString());
-        seedBananaBox.Parameters.AddWithValue("$name", bananaBox.Name);
-        seedBananaBox.Parameters.AddWithValue("$description", bananaBox.Description);
-        seedBananaBox.Parameters.AddWithValue("$price", bananaBox.Price.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        seedBananaBox.Parameters.AddWithValue("$isAvailable", bananaBox.IsAvailable ? 1 : 0);
-        seedBananaBox.Parameters.AddWithValue("$category", bananaBox.Category);
-        seedBananaBox.ExecuteNonQuery();
+        if (shouldResetMenuCatalog)
+        {
+            using var updateMenuCatalogVersion = connection.CreateCommand();
+            updateMenuCatalogVersion.CommandText = "INSERT INTO AppMetadata (Key, Value) VALUES ('DemoMenuCatalogVersion', $version) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
+            updateMenuCatalogVersion.Parameters.AddWithValue("$version", menuCatalogVersion);
+            updateMenuCatalogVersion.ExecuteNonQuery();
+        }
     }
 }

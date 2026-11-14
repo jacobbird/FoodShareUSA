@@ -7,5 +7,7 @@ public sealed record Cart(
 {
     public decimal TotalPrice => Items.Sum(item => item.TotalPrice);
 
+    public decimal TotalWeight => Items.Sum(item => item.TotalWeight);
+
     public int ItemCount => Items.Sum(item => item.Quantity);
 }

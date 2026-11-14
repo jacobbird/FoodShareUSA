@@ -12,16 +12,15 @@ namespace FoodShareUSA.ViewModels;
 
 public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
 {
-    public static IReadOnlyList<string> MenuCategories { get; } =
+    public static string[] MenuCategories { get; } =
     [
-        "Produce",
         "Bakery",
         "Beverage",
         "Dairy",
         "Meat",
-        "Mix (dry + frozen)",
-        "Non-Food",
-        "Prepared/Deli"
+        "Mix (dry-frozen)",
+        "Prepared/Deli",
+        "Produce"
     ];
 
     private readonly IPickupScheduleService pickupScheduleService;
@@ -200,7 +199,7 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
         var currentRestaurant = cartService.Items.FirstOrDefault()?.RestaurantId;
         if (currentRestaurant is Guid restaurantId && restaurantId != Restaurant.Id)
         {
-            var replaceCart = await Shell.Current.DisplayAlert(
+            var replaceCart = await Shell.Current.DisplayAlertAsync(
                 "Change restaurant?",
                 $"Your cart contains items from {cartService.Items[0].RestaurantName}. Replace them with items from {Restaurant.Name}?",
                 "Replace cart",
@@ -283,6 +282,19 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
 
                 MenuSections.Add(section);
             }
+
+            foreach (var group in allMenuItems
+                         .GroupBy(item => NormalizeCategory(item.Category), StringComparer.OrdinalIgnoreCase)
+                         .Where(group => !MenuCategories.Contains(group.Key, StringComparer.OrdinalIgnoreCase)))
+            {
+                var section = new MenuCategorySection(group.Key);
+                foreach (var menuItem in group)
+                {
+                    section.Items.Add(menuItem);
+                }
+
+                MenuSections.Add(section);
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
@@ -296,9 +308,16 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
 
     private static string NormalizeCategory(string category)
     {
-        return string.Equals(category.Trim(), "Mix (dry+frozed)", StringComparison.OrdinalIgnoreCase)
-            ? "Mix (dry + frozen)"
-            : category.Trim();
+        var trimmedCategory = category.Trim();
+        if (trimmedCategory.Length == 0)
+        {
+            return "Non-Food";
+        }
+
+        return string.Equals(trimmedCategory, "Mix (dry+frozed)", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(trimmedCategory, "Mix (dry + frozen)", StringComparison.OrdinalIgnoreCase)
+            ? "Mix (dry-frozen)"
+            : trimmedCategory;
     }
 
     private bool SetProperty<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)

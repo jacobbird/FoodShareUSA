@@ -6,7 +6,8 @@ public sealed record MenuItem(
     Guid Id,
     string Name,
     string Description,
-    decimal Price,
+    decimal Weight,
+    decimal UnitPrice,
     bool IsAvailable,
     string Category = "Non-Food") : INotifyPropertyChanged
 {
@@ -16,12 +17,17 @@ public sealed record MenuItem(
 
     public bool IsProduce => string.Equals(Category, "Produce", StringComparison.OrdinalIgnoreCase);
 
-    public bool ShowQuantityControls =>
-        !IsBananaBox
-        && (string.Equals(Category, "Bakery", StringComparison.OrdinalIgnoreCase)
-            || IsProduce);
+    public bool IsBakery => string.Equals(Category, "Bakery", StringComparison.OrdinalIgnoreCase);
 
-    public bool ShowAddToCartButton => IsProduce || !ShowQuantityControls;
+    public bool IsDairy => string.Equals(Category, "Dairy", StringComparison.OrdinalIgnoreCase);
+
+    public bool UsesSmallFont => IsDairy;
+
+    public bool UsesProduceDairyFormatting => IsProduce || IsDairy;
+
+    public bool ShowQuantityControls => !IsBananaBox && (IsBakery || UsesProduceDairyFormatting);
+
+    public bool ShowAddToCartButton => UsesProduceDairyFormatting || !ShowQuantityControls;
 
     public int CartQuantity
     {
@@ -36,8 +42,13 @@ public sealed record MenuItem(
             cartQuantity = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CartQuantity)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CartQuantityLabel)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(WeightSummary)));
         }
     }
+
+    public decimal TotalWeight => Weight * CartQuantity;
+
+    public string WeightSummary => $"Weight each: {Weight:0.##} lbs | Selected total: {TotalWeight:0.##} lbs";
 
     public string CartQuantityLabel => IsBananaBox
         ? $"Banana Boxes: {CartQuantity}"

@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:FoodShareUSA"
+             xmlns:models="clr-namespace:FoodShareUSA.Models"
+             xmlns:viewModels="clr-namespace:FoodShareUSA.ViewModels"
              x:Class="FoodShareUSA.CartPage"
+             x:DataType="viewModels:CartViewModel"
              Title="Cart">
 
     <Grid>
@@ -31,22 +35,24 @@
                     <Button Text="Browse restaurants" Command="{Binding BrowseRestaurantsCommand}" />
                     <CollectionView ItemsSource="{Binding Items}" IsVisible="{Binding IsEmpty, Converter={StaticResource InverseBoolConverter}}" SelectionMode="None">
                         <CollectionView.ItemTemplate>
-                            <DataTemplate>
+                            <DataTemplate x:DataType="models:CartItem">
                                 <Border Padding="12" Margin="0,0,0,8">
-                                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4">
+                                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4">
                                         <Label Grid.Row="0" Text="{Binding Name}" FontAttributes="Bold" />
                                         <Label Grid.Row="0" Grid.Column="1" Text="{Binding TotalPrice, StringFormat='{}{0:C}'}" />
                                         <Label Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding QuantityLabel}" />
                                         <Label Grid.Row="2" Text="{Binding UnitPrice, StringFormat='{}{0:C} each'}" />
-                                        <Button Grid.Row="2" Grid.Column="1" Text="Remove" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.RemoveCommand}" CommandParameter="{Binding .}" />
+                                        <Button Grid.Row="2" Grid.Column="1" Text="Remove" Command="{Binding Source={RelativeSource AncestorType={x:Type local:CartPage}}, Path=ViewModel.RemoveCommand, x:DataType=local:CartPage}" CommandParameter="{Binding .}" />
+                                        <Label Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding WeightLabel}" />
                                     </Grid>
                                 </Border>
                             </DataTemplate>
                         </CollectionView.ItemTemplate>
                     </CollectionView>
-                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsEmpty, Converter={StaticResource InverseBoolConverter}}">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" IsVisible="{Binding IsEmpty, Converter={StaticResource InverseBoolConverter}}">
                         <Label Text="{Binding ItemCount, StringFormat='Items: {0}'}" FontAttributes="Bold" />
                         <Label Grid.Column="1" Text="{Binding TotalPrice, StringFormat='Total: {0:C}'}" FontAttributes="Bold" />
+                        <Label Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding TotalWeight, StringFormat='Total weight: {0:0.##} lbs'}" FontAttributes="Bold" />
                     </Grid>
                     <Button Text="Checkout" Command="{Binding CheckoutCommand}" IsVisible="{Binding IsEmpty, Converter={StaticResource InverseBoolConverter}}" />
                 </VerticalStackLayout>

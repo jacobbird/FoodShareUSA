@@ -43,9 +43,9 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
         ContinueCommand = new Command(async () => await ContinueAsync());
     }
 
-    public IReadOnlyList<string> Frequencies { get; }
+    public string[] Frequencies { get; }
 
-    public IReadOnlyList<string> Weekdays { get; }
+    public string[] Weekdays { get; }
 
     public ObservableCollection<Restaurant> Restaurants { get; } = [];
 

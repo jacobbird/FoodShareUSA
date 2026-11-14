@@ -6,15 +6,18 @@ namespace FoodShareUSA;
 
 public partial class RestaurantDetailPage : ContentPage, IQueryAttributable
 {
+    public RestaurantDetailViewModel ViewModel { get; }
+
     public RestaurantDetailPage()
     {
         InitializeComponent();
         var services = IPlatformApplication.Current?.Services
             ?? throw new InvalidOperationException("The MAUI service provider is unavailable.");
 
-        BindingContext = new RestaurantDetailViewModel(
+        ViewModel = new RestaurantDetailViewModel(
             services.GetRequiredService<IPickupScheduleService>(),
             services.GetRequiredService<ICartService>());
+        BindingContext = ViewModel;
     }
 
     public async void ApplyQueryAttributes(IDictionary<string, object> query)
@@ -22,7 +25,7 @@ public partial class RestaurantDetailPage : ContentPage, IQueryAttributable
         if (query.TryGetValue("restaurantId", out var value)
             && Guid.TryParse(value?.ToString(), out var restaurantId))
         {
-            await ((RestaurantDetailViewModel)BindingContext).LoadAsync(restaurantId);
+            await ViewModel.LoadAsync(restaurantId);
         }
     }
 

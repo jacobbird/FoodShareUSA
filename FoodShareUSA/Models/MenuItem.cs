@@ -19,6 +19,8 @@ public sealed record MenuItem(
 
     public bool IsBakery => string.Equals(Category, "Bakery", StringComparison.OrdinalIgnoreCase);
 
+    public bool IsBeverage => string.Equals(Category, "Beverage", StringComparison.OrdinalIgnoreCase);
+
     public bool IsDairy => string.Equals(Category, "Dairy", StringComparison.OrdinalIgnoreCase);
 
     public bool UsesSmallFont => IsDairy;

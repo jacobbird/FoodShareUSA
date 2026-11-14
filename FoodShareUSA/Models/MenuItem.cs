@@ -14,8 +14,14 @@ public sealed record MenuItem(
 
     public bool IsBananaBox => string.Equals(Name, "Banana Box", StringComparison.OrdinalIgnoreCase);
 
-    public bool ShowBakeryQuantityControls =>
-        string.Equals(Category, "Bakery", StringComparison.OrdinalIgnoreCase);
+    public bool IsProduce => string.Equals(Category, "Produce", StringComparison.OrdinalIgnoreCase);
+
+    public bool ShowQuantityControls =>
+        !IsBananaBox
+        && (string.Equals(Category, "Bakery", StringComparison.OrdinalIgnoreCase)
+            || IsProduce);
+
+    public bool ShowAddToCartButton => IsProduce || !ShowQuantityControls;
 
     public int CartQuantity
     {
@@ -27,15 +33,15 @@ public sealed record MenuItem(
                 return;
             }
 
-    public string CartQuantityLabel => IsBananaBox
-        ? $"Banana Boxes: {CartQuantity}"
-        : $"Quantity: {CartQuantity}";
-
             cartQuantity = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CartQuantity)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CartQuantityLabel)));
         }
     }
+
+    public string CartQuantityLabel => IsBananaBox
+        ? $"Banana Boxes: {CartQuantity}"
+        : $"Quantity: {CartQuantity}";
 
     public event PropertyChangedEventHandler? PropertyChanged;
 }

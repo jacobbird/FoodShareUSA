@@ -1,8 +1,21 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="FoodShareUSA.RestaurantDetailPage"
              Title="Restaurant Detail">
+
+    <ContentPage.Resources>
+        <ResourceDictionary>
+            <Style x:Key="ProduceQuantityButtonStyle" TargetType="Button">
+                <Style.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding IsProduce}" Value="True">
+                        <Setter Property="BorderColor" Value="White" />
+                        <Setter Property="BorderWidth" Value="2" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </ResourceDictionary>
+    </ContentPage.Resources>
 
     <Shell.BackButtonBehavior>
         <BackButtonBehavior Command="{Binding GoBackCommand}" />
@@ -28,16 +41,21 @@
                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding Items}" Spacing="6">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid Padding="12,6" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4">
+                                    <Grid Padding="12,6" ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4">
                                         <Label Grid.Row="0" Text="{Binding Name}" FontAttributes="Bold" />
-                                        <Label Grid.Row="0" Grid.Column="1" Text="{Binding Price, StringFormat='{}{0:C2}'}" />
-                                        <Label Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Description}" />
-                                        <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="Auto,Auto,Auto" IsVisible="{Binding IsBananaBox}" ColumnSpacing="8">
+                                        <Grid Grid.Row="0" Grid.Column="1" ColumnDefinitions="Auto,Auto,Auto" IsVisible="{Binding ShowQuantityControls}" ColumnSpacing="6">
+                                            <Button Text="−" Style="{StaticResource ProduceQuantityButtonStyle}" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.DecreaseMenuItemCommand}" CommandParameter="{Binding .}" />
+                                            <Label Grid.Column="1" Text="{Binding CartQuantity}" VerticalOptions="Center" />
+                                            <Button Grid.Column="2" Text="+" Style="{StaticResource ProduceQuantityButtonStyle}" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.AddToCartCommand}" CommandParameter="{Binding .}" />
+                                        </Grid>
+                                        <Label Grid.Row="0" Grid.Column="2" Text="{Binding Price, StringFormat='{}{0:C2}'}" />
+                                        <Label Grid.Row="1" Grid.ColumnSpan="3" Text="{Binding Description}" />
+                                        <Grid Grid.Row="2" Grid.ColumnSpan="3" ColumnDefinitions="Auto,Auto,Auto" IsVisible="{Binding IsBananaBox}" ColumnSpacing="8">
                                             <Button Text="−" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.DecreaseBananaBoxCommand}" CommandParameter="{Binding .}" />
                                             <Label Grid.Column="1" Text="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.BananaBoxCount, StringFormat='Banana Boxes: {0}'}" VerticalOptions="Center" />
-                                            <Button Grid.Column="2" Text="+" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.AddToCartCommand}" CommandParameter="{Binding .}" />
+                                            <Button Grid.Column="2" Text="+" Style="{StaticResource ProduceQuantityButtonStyle}" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.AddToCartCommand}" CommandParameter="{Binding .}" />
                                         </Grid>
-                                        <Button Grid.Row="3" Grid.ColumnSpan="2" Text="Add 1 to Cart" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.AddToCartCommand}" CommandParameter="{Binding .}" />
+                                        <Button Grid.Row="3" Grid.ColumnSpan="3" Text="Add 1 to Cart" Style="{StaticResource ProduceQuantityButtonStyle}" IsVisible="{Binding ShowAddToCartButton}" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.AddToCartCommand}" CommandParameter="{Binding .}" />
                                     </Grid>
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>

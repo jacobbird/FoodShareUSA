@@ -60,11 +60,88 @@ public sealed class CartService : ICartService
         }
     }
 
+    public bool TryAddBananaBox(RestaurantMenuItem menuItem, Restaurant restaurant, int maximumQuantity)
+    {
+        if (!menuItem.IsBananaBox || maximumQuantity < 1)
+        {
+            return false;
+        }
+
+        lock (syncRoot)
+        {
+            var existing = items.FirstOrDefault(item => item.MenuItemId == menuItem.Id);
+            if (existing?.Quantity >= maximumQuantity)
+            {
+                return false;
+            }
+
+            if (existing is null)
+            {
+                items.Add(new CartItem(Guid.NewGuid(), restaurant.Id, menuItem.Id, restaurant.Name, menuItem.Name, menuItem.Price));
+            }
+            else
+            {
+                var index = items.IndexOf(existing);
+                items[index] = existing with { Quantity = existing.Quantity + 1 };
+            }
+
+            Persist();
+            Changed?.Invoke(this, EventArgs.Empty);
+            return true;
+        }
+    }
+
     public void Remove(CartItem item)
     {
         lock (syncRoot)
         {
             items.Remove(item);
+            Persist();
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public void IncreaseQuantity(CartItem item)
+    {
+        lock (syncRoot)
+        {
+            var index = items.IndexOf(item);
+            if (index < 0)
+            {
+                return;
+            }
+
+            if (string.Equals(items[index].Name, "Banana Box", StringComparison.OrdinalIgnoreCase)
+                && items[index].Quantity >= 100)
+            {
+                return;
+            }
+
+            items[index] = items[index] with { Quantity = items[index].Quantity + 1 };
+            Persist();
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public void DecreaseQuantity(CartItem item)
+    {
+        lock (syncRoot)
+        {
+            var index = items.IndexOf(item);
+            if (index < 0)
+            {
+                return;
+            }
+
+            if (items[index].Quantity <= 1)
+            {
+                items.RemoveAt(index);
+            }
+            else
+            {
+                items[index] = items[index] with { Quantity = items[index].Quantity - 1 };
+            }
+
             Persist();
             Changed?.Invoke(this, EventArgs.Empty);
         }

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="FoodShareUSA.RestaurantDetailPage"
@@ -8,83 +8,43 @@
         <BackButtonBehavior Command="{Binding GoBackCommand}" />
     </Shell.BackButtonBehavior>
 
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" RowSpacing="8">
-        <Image
-            Grid.RowSpan="6"
-            Source="produce.jpg"
-            Aspect="AspectFill"
-            Opacity="0.22"
-            InputTransparent="True" />
-
-        <Label
-            Grid.Row="0"
-            Margin="0"
-            Text="{Binding RestaurantName}"
-            Style="{StaticResource Headline}"
-            SemanticProperties.HeadingLevel="Level1" />
-
-        <ActivityIndicator
-            Grid.Row="1"
-            Margin="0"
-            IsRunning="{Binding IsBusy}"
-            IsVisible="{Binding IsBusy}"
-            HorizontalOptions="Start" />
-
-        <Border Grid.Row="2" Margin="0" Padding="16">
-            <VerticalStackLayout Spacing="10">
-                <Label Text="{Binding Availability}" FontAttributes="Bold" />
-                <Label Text="{Binding Details}" />
-                <Label Text="{Binding Address}" />
-                <Label Text="{Binding ErrorMessage}" TextColor="Red" />
-                <Label Text="{Binding CartMessage}" TextColor="Green" />
-            </VerticalStackLayout>
-        </Border>
-
-        <Label
-            Grid.Row="3"
-            Margin="0"
-            Text="Menu"
-            Style="{StaticResource SubHeadline}"
-            SemanticProperties.HeadingLevel="Level2" />
-
-        <Button Grid.Row="4" Text="View Cart" Command="{Binding ViewCartCommand}" HorizontalOptions="Fill" />
-
-        <CollectionView
-            Grid.Row="5"
-            Margin="0"
-            ItemsSource="{Binding Menu}">
-            <CollectionView.EmptyView>
-                <Label Text="No menu items are currently available." />
-            </CollectionView.EmptyView>
+    <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
+        <Image Grid.RowSpan="4" Source="produce.jpg" Aspect="AspectFill" Opacity="0.22" InputTransparent="True" />
+        <Label Grid.Row="0" Text="{Binding RestaurantName}" Style="{StaticResource Headline}" SemanticProperties.HeadingLevel="Level1" />
+        <ActivityIndicator Grid.Row="1" IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HorizontalOptions="Start" />
+        <VerticalStackLayout Grid.Row="2" Padding="16" Spacing="10">
+            <Button Text="View Cart" Command="{Binding ViewCartCommand}" />
+            <Label Text="{Binding Availability}" FontAttributes="Bold" />
+            <Label Text="{Binding Details}" />
+            <Label Text="{Binding Address}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="Red" />
+            <Label Text="{Binding CartMessage}" TextColor="Green" />
+        </VerticalStackLayout>
+        <CollectionView Grid.Row="3" ItemsSource="{Binding MenuSections}" SelectionMode="None">
             <CollectionView.ItemTemplate>
                 <DataTemplate>
-                    <Border Margin="0,0,0,0" Padding="16">
-                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
-                            <Label
-                                Grid.Row="0"
-                                Grid.Column="0"
-                                Text="{Binding Name}"
-                                FontAttributes="Bold" />
-                            <Label
-                                Grid.Row="0"
-                                Grid.Column="1"
-                                Text="{Binding Price, StringFormat='{}{0:C}'}" />
-                            <Label
-                                Grid.Row="1"
-                                Grid.ColumnSpan="2"
-                                Text="{Binding Description}" />
-                            <Button
-                                Grid.Row="2"
-                                Grid.ColumnSpan="2"
-                                Text="Add to cart"
-                                IsEnabled="{Binding IsAvailable}"
-                                Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.AddToCartCommand}"
-                                CommandParameter="{Binding .}" />
-                        </Grid>
-                    </Border>
+                    <VerticalStackLayout Padding="16,8" Spacing="10">
+                        <Label Text="{Binding Name}" Style="{StaticResource SubHeadline}" FontAttributes="Bold" />
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Items}" Spacing="6">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Padding="12,6" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4">
+                                        <Label Grid.Row="0" Text="{Binding Name}" FontAttributes="Bold" />
+                                        <Label Grid.Row="0" Grid.Column="1" Text="{Binding Price, StringFormat='{}{0:C2}'}" />
+                                        <Label Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Description}" />
+                                        <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="Auto,Auto,Auto" IsVisible="{Binding IsBananaBox}" ColumnSpacing="8">
+                                            <Button Text="−" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.DecreaseBananaBoxCommand}" CommandParameter="{Binding .}" />
+                                            <Label Grid.Column="1" Text="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.BananaBoxCount, StringFormat='Banana Boxes: {0}'}" VerticalOptions="Center" />
+                                            <Button Grid.Column="2" Text="+" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.AddToCartCommand}" CommandParameter="{Binding .}" />
+                                        </Grid>
+                                        <Button Grid.Row="3" Grid.ColumnSpan="2" Text="Add 1 to Cart" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.AddToCartCommand}" CommandParameter="{Binding .}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
     </Grid>
-
 </ContentPage>

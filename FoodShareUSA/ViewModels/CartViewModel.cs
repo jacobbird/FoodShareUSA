@@ -14,6 +14,8 @@ public sealed class CartViewModel : INotifyPropertyChanged
     {
         this.cartService = cartService;
         RemoveCommand = new Command<CartItem?>(Remove);
+        IncreaseQuantityCommand = new Command<CartItem?>(IncreaseQuantity);
+        DecreaseQuantityCommand = new Command<CartItem?>(DecreaseQuantity);
         CheckoutCommand = new Command(async () => await CheckoutAsync());
         BrowseRestaurantsCommand = new Command(async () => await BrowseRestaurantsAsync());
         cartService.Changed += (_, _) => NotifyCartChanged();
@@ -39,6 +41,10 @@ public sealed class CartViewModel : INotifyPropertyChanged
 
     public ICommand RemoveCommand { get; }
 
+    public ICommand IncreaseQuantityCommand { get; }
+
+    public ICommand DecreaseQuantityCommand { get; }
+
     public ICommand CheckoutCommand { get; }
 
     public ICommand BrowseRestaurantsCommand { get; }
@@ -55,6 +61,22 @@ public sealed class CartViewModel : INotifyPropertyChanged
         }
     }
 
+    private void IncreaseQuantity(CartItem? item)
+    {
+        if (item is not null)
+        {
+            cartService.IncreaseQuantity(item);
+        }
+    }
+
+    private void DecreaseQuantity(CartItem? item)
+    {
+        if (item is not null)
+        {
+            cartService.DecreaseQuantity(item);
+        }
+    }
+
     private static Task CheckoutAsync()
     {
         return Shell.Current.GoToAsync("Checkout");
@@ -62,7 +84,7 @@ public sealed class CartViewModel : INotifyPropertyChanged
 
     private static Task BrowseRestaurantsAsync()
     {
-        return Shell.Current.GoToAsync("RestaurantList");
+        return Shell.Current.GoToAsync("//RestaurantList");
     }
 
     private void NotifyCartChanged()

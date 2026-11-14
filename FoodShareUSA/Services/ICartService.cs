@@ -17,7 +17,13 @@ public interface ICartService
 
     void Add(RestaurantMenuItem menuItem, Restaurant restaurant);
 
+    bool TryAddBananaBox(RestaurantMenuItem menuItem, Restaurant restaurant, int maximumQuantity);
+
     void Remove(CartItem item);
+
+    void IncreaseQuantity(CartItem item);
+
+    void DecreaseQuantity(CartItem item);
 
     void Clear();
 }

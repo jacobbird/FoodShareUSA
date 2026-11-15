@@ -23,6 +23,15 @@ public sealed record MenuItem(
 
     public bool IsDairy => string.Equals(Category, "Dairy", StringComparison.OrdinalIgnoreCase);
 
+    public bool IsMeat => string.Equals(Category, "Meat", StringComparison.OrdinalIgnoreCase);
+
+    public bool IsFrozen => Category.Contains("frozen", StringComparison.OrdinalIgnoreCase);
+
+    public bool IsToys => string.Equals(Category, "Toys", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(Category, "Non-Food", StringComparison.OrdinalIgnoreCase);
+
+    public bool IsDeli => Category.Contains("deli", StringComparison.OrdinalIgnoreCase);
+
     public bool UsesSmallFont => IsDairy;
 
     public bool UsesProduceDairyFormatting => IsProduce || IsDairy;

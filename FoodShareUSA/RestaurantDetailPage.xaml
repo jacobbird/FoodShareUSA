@@ -34,44 +34,62 @@
 
     <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
         <Image Grid.RowSpan="4" Source="produce.jpg" Aspect="AspectFill" Opacity="0.22" InputTransparent="True" />
-        <Label BackgroundColor="#D9FFFFFF" Margin="5" TextColor="Black" Grid.Row="0" Text="{Binding RestaurantName}" Style="{StaticResource Headline}" SemanticProperties.HeadingLevel="Level1" />
+        <Label Padding="8,2" Margin="3" TextColor="Black" Grid.Row="0" Text="{Binding RestaurantName}" Style="{StaticResource Headline}" SemanticProperties.HeadingLevel="Level1" />
         <ActivityIndicator Grid.Row="1" IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HorizontalOptions="Start" />
         <VerticalStackLayout Grid.Row="2" Padding="16" Spacing="10">
             <Button Text="View Cart" Command="{Binding ViewCartCommand}" />
-            <Label BackgroundColor="#D9FFFFFF" Margin="5" TextColor="Black" Text="{Binding Availability}" FontAttributes="Bold" />
-            <Label BackgroundColor="#D9FFFFFF" Margin="5" TextColor="Black" Text="{Binding Details}" />
-            <Label BackgroundColor="#D9FFFFFF" Margin="5" TextColor="Black" Text="{Binding Address}" />
-            <Label BackgroundColor="#D9FFFFFF" Margin="5" Text="{Binding ErrorMessage}" TextColor="Red" />
-            <Label BackgroundColor="#D9FFFFFF" Margin="5" Text="{Binding CartMessage}" TextColor="Green" />
+            <Label Padding="8,2" Margin="3" TextColor="Black" Text="{Binding Availability}" FontAttributes="Bold" />
+            <Label Padding="8,2" Margin="3" TextColor="Black" Text="{Binding Details}" />
+            <Label Padding="8,2" Margin="3" TextColor="Black" Text="{Binding Address}" />
+            <Label Padding="8,2" Margin="3" Text="{Binding ErrorMessage}" TextColor="Red" />
+            <Label Padding="8,2" Margin="3" Text="{Binding CartMessage}" TextColor="Green" />
         </VerticalStackLayout>
         <CollectionView Grid.Row="3" ItemsSource="{Binding MenuSections}" SelectionMode="None">
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="models:MenuCategorySection">
-                    <VerticalStackLayout Padding="16,8" Spacing="10">
-                        <Label BackgroundColor="#D9FFFFFF" Margin="5" TextColor="Black" Text="{Binding Name}" Style="{StaticResource SubHeadline}" FontAttributes="Bold" />
+                    <Border Margin="5" Padding="0" StrokeThickness="0" StrokeShape="RoundRectangle 3"><VerticalStackLayout Padding="16,8" Spacing="10">
+                        <Label Padding="8,2" Margin="3" TextColor="Black" Text="{Binding Name}" Style="{StaticResource SubHeadline}" FontAttributes="Bold" />
                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding Items}" Spacing="6">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="models:MenuItem">
                                     <Grid Padding="12,6" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4">
-                                        <Border Grid.RowSpan="3" Grid.ColumnSpan="2" Margin="10" Stroke="White" StrokeThickness="10" Padding="0" InputTransparent="True" IsVisible="{Binding IsBakery}">
+                                        <Border Grid.RowSpan="3" Grid.ColumnSpan="2" Margin="10" StrokeShape="RoundRectangle 3" Stroke="White" StrokeThickness="10" Padding="0" InputTransparent="True" IsVisible="{Binding IsBakery}">
                                             <Image Source="bread.jpg" Aspect="AspectFill" Opacity="0.63" />
                                         </Border>
-                                        <Border Grid.RowSpan="3" Grid.ColumnSpan="2" Margin="10" Stroke="White" StrokeThickness="10" Padding="0" InputTransparent="True" IsVisible="{Binding IsBeverage}">
+                                        <Border Grid.RowSpan="3" Grid.ColumnSpan="2" Margin="10" StrokeShape="RoundRectangle 3" Stroke="White" StrokeThickness="10" Padding="0" InputTransparent="True" IsVisible="{Binding IsBeverage}">
                                             <Image Source="soda.jpg" Aspect="AspectFill" Opacity="0.63" />
                                         </Border>
-                                        <Label BackgroundColor="#D9FFFFFF" Margin="5" TextColor="Black" Grid.Row="0" Text="{Binding Name}" Style="{StaticResource SmallBakeryDairyTextStyle}" FontAttributes="Bold" />
+                                        <Border Grid.RowSpan="3" Grid.ColumnSpan="2" Margin="10" StrokeShape="RoundRectangle 3" Stroke="White" StrokeThickness="10" Padding="0" InputTransparent="True" IsVisible="{Binding IsDairy}">
+                                            <Image Source="dairy.jpg" Aspect="AspectFill" Opacity="0.63" />
+                                        </Border>
+                                        <Border Grid.RowSpan="3" Grid.ColumnSpan="2" Margin="10" StrokeShape="RoundRectangle 3" Stroke="White" StrokeThickness="10" Padding="0" InputTransparent="True" IsVisible="{Binding IsMeat}">
+                                            <Image Source="meat.jpg" Aspect="AspectFill" Opacity="0.63" />
+                                        </Border>
+                                        <Border Grid.RowSpan="3" Grid.ColumnSpan="2" Margin="10" StrokeShape="RoundRectangle 3" Stroke="White" StrokeThickness="10" Padding="0" InputTransparent="True" IsVisible="{Binding IsFrozen}">
+                                            <Image Source="frozen.jpg" Aspect="AspectFill" Opacity="0.63" />
+                                        </Border>
+                                        <Border Grid.RowSpan="3" Grid.ColumnSpan="2" Margin="10" StrokeShape="RoundRectangle 3" Stroke="White" StrokeThickness="10" Padding="0" InputTransparent="True" IsVisible="{Binding IsToys}">
+                                            <Image Source="toys.jpg" Aspect="AspectFill" Opacity="0.63" />
+                                        </Border>
+                                        <Border Grid.RowSpan="3" Grid.ColumnSpan="2" Margin="10" StrokeShape="RoundRectangle 3" Stroke="White" StrokeThickness="10" Padding="0" InputTransparent="True" IsVisible="{Binding IsProduce}">
+                                            <Image Source="produce_2.jpg" Aspect="AspectFill" Opacity="0.63" />
+                                        </Border>
+                                        <Border Grid.RowSpan="3" Grid.ColumnSpan="2" Margin="10" StrokeShape="RoundRectangle 3" Stroke="White" StrokeThickness="10" Padding="0" InputTransparent="True" IsVisible="{Binding IsDeli}">
+                                            <Image Source="deli.jpg" Aspect="AspectFill" Opacity="0.63" />
+                                        </Border>
+                                        <Label Padding="8,2" BackgroundColor="#D9FFFFFF" Margin="3" TextColor="Black" Grid.Row="0" Text="{Binding Name}" Style="{StaticResource SmallBakeryDairyTextStyle}" FontAttributes="Bold" />
                                         <Grid Grid.Row="0" Grid.Column="1" ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="6" BackgroundColor="White" Margin="15">
                                             <Button Text="−" Style="{StaticResource ProduceDairyQuantityButtonStyle}" Command="{Binding Source={RelativeSource AncestorType={x:Type local:RestaurantDetailPage}}, Path=ViewModel.DecreaseMenuItemCommand, x:DataType=local:RestaurantDetailPage}" CommandParameter="{Binding .}" />
-                                            <Label BackgroundColor="#D9FFFFFF" Margin="4" TextColor="Black" Grid.Column="1" Text="{Binding CartQuantity}" VerticalOptions="Center" />
+                                            <Label Padding="8,2" BackgroundColor="#D9FFFFFF" Margin="3" TextColor="Black" Grid.Column="1" Text="{Binding CartQuantity}" VerticalOptions="Center" />
                                             <Button Grid.Column="2" Text="+" Style="{StaticResource ProduceDairyQuantityButtonStyle}" Command="{Binding Source={RelativeSource AncestorType={x:Type local:RestaurantDetailPage}}, Path=ViewModel.AddToCartCommand, x:DataType=local:RestaurantDetailPage}" CommandParameter="{Binding .}" />
                                         </Grid>
-                                        <Label BackgroundColor="#D9FFFFFF" Margin="5" TextColor="Black" Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding WeightSummary}" Style="{StaticResource SmallBakeryDairyTextStyle}" />
-                                        <Label BackgroundColor="#D9FFFFFF" Margin="5" TextColor="Black" Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Description}" Style="{StaticResource SmallBakeryDairyTextStyle}" />
+                                        <Label Padding="8,2" BackgroundColor="#D9FFFFFF" Margin="3" TextColor="Black" Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding WeightSummary}" Style="{StaticResource SmallBakeryDairyTextStyle}" />
+                                        <Label Padding="8,2" BackgroundColor="#D9FFFFFF" Margin="3" TextColor="Black" Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Description}" Style="{StaticResource SmallBakeryDairyTextStyle}" />
                                     </Grid>
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>
                         </VerticalStackLayout>
-                    </VerticalStackLayout>
+                    </VerticalStackLayout></Border>
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>

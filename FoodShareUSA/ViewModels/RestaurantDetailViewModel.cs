@@ -62,7 +62,7 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
         }
     }
 
-    public string RestaurantName => Restaurant?.Name ?? "Restaurant details";
+    public string RestaurantName => Restaurant?.Name ?? "Donor details";
 
     public string Details => Restaurant?.Description ?? string.Empty;
 
@@ -96,6 +96,8 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
     {
         return Shell.Current.GoToAsync("//Cart");
     }
+
+    public int CartItemCount => cartService.ItemCount;
 
     public int BananaBoxCount => cartService.Items
         .Where(item => item.RestaurantId == Restaurant?.Id && item.Name == "Banana Box")
@@ -146,6 +148,7 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
     private void OnCartChanged(object? sender, EventArgs e)
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BananaBoxCount)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CartItemCount)));
         UpdateMenuItemQuantities();
     }
 
@@ -200,7 +203,7 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
         if (currentRestaurant is Guid restaurantId && restaurantId != Restaurant.Id)
         {
             var replaceCart = await Shell.Current.DisplayAlertAsync(
-                "Change restaurant?",
+                "Change donor?",
                 $"Your cart contains items from {cartService.Items[0].RestaurantName}. Replace them with items from {Restaurant.Name}?",
                 "Replace cart",
                 "Keep current cart");
@@ -253,13 +256,14 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
         {
             Restaurant = await pickupScheduleService.GetRestaurantAsync(restaurantId, cancellationToken);
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BananaBoxCount)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CartItemCount)));
             Menu.Clear();
             MenuSections.Clear();
             allMenuItems.Clear();
 
             if (Restaurant is null)
             {
-                ErrorMessage = "Restaurant could not be found.";
+                ErrorMessage = "Donor could not be found.";
                 return;
             }
 
@@ -298,7 +302,7 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            ErrorMessage = "Restaurant details could not be loaded. Please try again.";
+            ErrorMessage = "Donor details could not be loaded. Please try again.";
         }
         finally
         {

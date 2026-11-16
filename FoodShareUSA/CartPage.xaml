@@ -32,7 +32,7 @@
                 <VerticalStackLayout Spacing="12">
                     <Label Text="{Binding EmptyMessage}" FontAttributes="Bold" IsVisible="{Binding IsEmpty}" />
                     <Label Text="{Binding BrowseMessage}" IsVisible="{Binding IsEmpty}" />
-                    <Button Text="Browse restaurants" Command="{Binding BrowseRestaurantsCommand}" />
+                    <Button Text="Browse donors" Command="{Binding BrowseRestaurantsCommand}" />
                     <CollectionView ItemsSource="{Binding Items}" IsVisible="{Binding IsEmpty, Converter={StaticResource InverseBoolConverter}}" SelectionMode="None">
                         <CollectionView.ItemTemplate>
                             <DataTemplate x:DataType="models:CartItem">
@@ -54,7 +54,7 @@
                         <Label Grid.Column="1" Text="{Binding TotalPrice, StringFormat='Total: {0:C}'}" FontAttributes="Bold" />
                         <Label Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding TotalWeight, StringFormat='Total weight: {0:0.##} lbs'}" FontAttributes="Bold" />
                     </Grid>
-                    <Button Text="Checkout" Command="{Binding CheckoutCommand}" IsVisible="{Binding IsEmpty, Converter={StaticResource InverseBoolConverter}}" />
+                    <Label Text="{Binding ErrorMessage}" TextColor="Red" /><Button Text="Get a Gleaner" Command="{Binding CheckoutCommand}" IsVisible="{Binding IsEmpty, Converter={StaticResource InverseBoolConverter}}" />
                 </VerticalStackLayout>
             </VerticalStackLayout>
         </ScrollView>

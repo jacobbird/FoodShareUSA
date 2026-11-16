@@ -12,7 +12,12 @@ public partial class CartPage : ContentPage
         InitializeComponent();
         var services = IPlatformApplication.Current?.Services
             ?? throw new InvalidOperationException("The MAUI service provider is unavailable.");
-        ViewModel = new CartViewModel(services.GetRequiredService<FoodShareUSA.Services.ICartService>());
+        ViewModel = new CartViewModel(
+            services.GetRequiredService<FoodShareUSA.Services.ICartService>(),
+            new CheckoutViewModel(
+                services.GetRequiredService<FoodShareUSA.Services.ICartService>(),
+                services.GetRequiredService<FoodShareUSA.Services.IOrderService>(),
+                services.GetRequiredService<FoodShareUSA.Services.IPickupScheduleService>()));
         BindingContext = ViewModel;
     }
 

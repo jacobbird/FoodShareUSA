@@ -113,7 +113,8 @@ public sealed class DriverOfferRepository(AppDbContext dbContext) : IDriverOffer
     {
         var driverIds = await dbContext.DriverOffers
             .AsNoTracking()
-            .Where(offer => offer.OrderId == orderId && offer.Status == DriverOfferStatuses.Declined)
+            .Where(offer => offer.OrderId == orderId
+                && (offer.Status == DriverOfferStatuses.Declined || offer.Status == DriverOfferStatuses.Expired))
             .Select(offer => offer.DriverId)
             .ToArrayAsync(cancellationToken);
         return driverIds.ToHashSet();

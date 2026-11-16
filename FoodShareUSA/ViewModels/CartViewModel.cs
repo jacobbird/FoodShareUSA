@@ -10,13 +10,27 @@ public sealed class CartViewModel : INotifyPropertyChanged
 {
     private readonly ICartService cartService;
 
-    public CartViewModel(ICartService cartService)
+    private readonly CheckoutViewModel? checkout;
+
+    public CartViewModel(ICartService cartService, CheckoutViewModel? checkout = null)
     {
         this.cartService = cartService;
+        this.checkout = checkout;
+        if (checkout is not null)
+        {
+            checkout.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(CheckoutViewModel.ErrorMessage) or nameof(CheckoutViewModel.IsBusy))
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(e.PropertyName));
+                }
+            };
+        }
+
         RemoveCommand = new Command<CartItem?>(Remove);
         IncreaseQuantityCommand = new Command<CartItem?>(IncreaseQuantity);
         DecreaseQuantityCommand = new Command<CartItem?>(DecreaseQuantity);
-        CheckoutCommand = new Command(async () => await CheckoutAsync());
+        CheckoutCommand = new Command(async () => await GetGleanerAsync());
         BrowseRestaurantsCommand = new Command(async () => await BrowseRestaurantsAsync());
         cartService.Changed += (_, _) => NotifyCartChanged();
     }
@@ -29,7 +43,7 @@ public sealed class CartViewModel : INotifyPropertyChanged
 
     public string EmptyMessage => "Your cart is empty.";
 
-    public string BrowseMessage => "Browse restaurants to find food to share.";
+    public string BrowseMessage => "Browse donors to find food to share.";
 
     public string? RestaurantName => Items.FirstOrDefault()?.RestaurantName;
 
@@ -48,6 +62,10 @@ public sealed class CartViewModel : INotifyPropertyChanged
     public ICommand DecreaseQuantityCommand { get; }
 
     public ICommand CheckoutCommand { get; }
+
+    public bool IsBusy => checkout?.IsBusy ?? false;
+
+    public string? ErrorMessage => checkout?.ErrorMessage;
 
     public ICommand BrowseRestaurantsCommand { get; }
 
@@ -79,9 +97,15 @@ public sealed class CartViewModel : INotifyPropertyChanged
         }
     }
 
-    private static Task CheckoutAsync()
+    private Task GetGleanerAsync()
     {
-        return Shell.Current.GoToAsync("Checkout");
+        if (checkout is null)
+        {
+            return Shell.Current.GoToAsync("Checkout");
+        }
+
+        checkout.PlaceOrderCommand.Execute(null);
+        return Task.CompletedTask;
     }
 
     private static Task BrowseRestaurantsAsync()

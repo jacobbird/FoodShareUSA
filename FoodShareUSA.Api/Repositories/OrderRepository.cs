@@ -44,8 +44,9 @@ public sealed class OrderRepository(AppDbContext dbContext) : IOrderRepository
         var entities = await dbContext.Orders
             .AsNoTracking()
             .Where(order => dbContext.OrderItems.Any(item => item.OrderId == order.Id && item.RestaurantId == restaurantId))
-            .OrderByDescending(order => order.CreatedAt)
             .ToArrayAsync(cancellationToken);
+
+        entities = entities.OrderByDescending(order => order.CreatedAt).ToArray();
 
         var orders = new List<Order>(entities.Length);
         foreach (var entity in entities)
@@ -64,8 +65,9 @@ public sealed class OrderRepository(AppDbContext dbContext) : IOrderRepository
             .AsNoTracking()
             .Where(order => order.DriverAssignment != null && order.DriverAssignment.DriverId == driverId
                 && order.Status != OrderStatuses.Completed)
-            .OrderByDescending(order => order.CreatedAt)
             .ToArrayAsync(cancellationToken);
+
+        entities = entities.OrderByDescending(order => order.CreatedAt).ToArray();
 
         var orders = new List<Order>(entities.Length);
         foreach (var entity in entities)
@@ -119,11 +121,10 @@ public sealed class OrderRepository(AppDbContext dbContext) : IOrderRepository
             .Where(order => order.DriverAssignment == null
                 && order.Status != OrderStatuses.Completed
                 && order.Status != OrderStatuses.Delivered)
-            .OrderBy(order => order.CreatedAt)
             .ToArrayAsync(cancellationToken);
 
         var orders = new List<Order>(entities.Length);
-        foreach (var entity in entities)
+        foreach (var entity in entities.OrderBy(e => e.CreatedAt))
         {
             orders.Add(await ToModelAsync(entity, cancellationToken));
         }

@@ -18,6 +18,7 @@ public sealed class LoginViewModel : INotifyPropertyChanged
         this.authService = authService;
         LoginCommand = new Command(async () => await LoginAsync(), () => !IsBusy);
         NavigateToRegisterCommand = new Command(async () => await Shell.Current.GoToAsync("Register"));
+        ForgotPasswordCommand = new Command(async () => await Shell.Current.GoToAsync("ForgotPassword"));
     }
 
     public string Email
@@ -54,6 +55,8 @@ public sealed class LoginViewModel : INotifyPropertyChanged
 
     public ICommand NavigateToRegisterCommand { get; }
 
+    public ICommand ForgotPasswordCommand { get; }
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     private async Task LoginAsync()
@@ -76,7 +79,10 @@ public sealed class LoginViewModel : INotifyPropertyChanged
             }
 
             Message = "Login successful.";
-            await Shell.Current.GoToAsync("RestaurantList");
+            var isGleaner = auth.Roles.Contains("Driver", StringComparer.OrdinalIgnoreCase)
+                && !auth.Roles.Contains("Restaurant", StringComparer.OrdinalIgnoreCase);
+            (Shell.Current as AppShell)?.ApplyRoles(auth.Roles);
+            await Shell.Current.GoToAsync(isGleaner ? "//GleanerRequests" : "RestaurantList");
         }
         finally
         {

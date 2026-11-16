@@ -22,12 +22,14 @@
                     Style="{StaticResource Headline}"
                     SemanticProperties.HeadingLevel="Level1" />
 
+                <Label Text="Display name" FontAttributes="Bold" Margin="0,0,0,-12" />
                 <Border Padding="4">
                     <Entry
                         Placeholder="Display name"
                         Text="{Binding DisplayName}" />
                 </Border>
 
+                <Label Text="Email" FontAttributes="Bold" Margin="0,0,0,-12" />
                 <Border Padding="4">
                     <Entry
                         Placeholder="Email"
@@ -35,11 +37,20 @@
                         Keyboard="Email" />
                 </Border>
 
+                <Label Text="Password" FontAttributes="Bold" Margin="0,0,0,-12" />
                 <Border Padding="4">
                     <Entry
                         Placeholder="Password"
                         Text="{Binding Password}"
                         IsPassword="True" />
+                </Border>
+
+                <Label Text="Account type" FontAttributes="Bold" Margin="0,0,0,-12" />
+                <Border Padding="4">
+                    <Picker
+                        Title="I am a"
+                        ItemsSource="{Binding AccountTypes}"
+                        SelectedItem="{Binding AccountType}" />
                 </Border>
 
                 <Button
@@ -50,7 +61,16 @@
                     Text="Back to login"
                     Command="{Binding BackToLoginCommand}" />
 
-                <Label Text="{Binding Message}" TextColor="#1D7A38" />
+                <Label Text="{Binding Message}">
+                    <Label.Triggers>
+                        <DataTrigger TargetType="Label" Binding="{Binding IsError}" Value="True">
+                            <Setter Property="TextColor" Value="#B3261E" />
+                        </DataTrigger>
+                        <DataTrigger TargetType="Label" Binding="{Binding IsError}" Value="False">
+                            <Setter Property="TextColor" Value="#1D7A38" />
+                        </DataTrigger>
+                    </Label.Triggers>
+                </Label>
             </VerticalStackLayout>
         </ScrollView>
     </Grid>

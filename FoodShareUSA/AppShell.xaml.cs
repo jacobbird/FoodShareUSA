@@ -1,3 +1,4 @@
+using FoodShareUSA.Services;
 namespace FoodShareUSA
 {
     public partial class AppShell : Shell
@@ -7,7 +8,131 @@ namespace FoodShareUSA
             InitializeComponent();
             Routing.RegisterRoute("RestaurantDetail", typeof(RestaurantDetailPage));
             Routing.RegisterRoute("Register", typeof(RegisterPage));
+            Routing.RegisterRoute("ForgotPassword", typeof(ForgotPasswordPage));
             Routing.RegisterRoute("Checkout", typeof(CheckoutPage));
+            Routing.RegisterRoute("DonorWaiting", typeof(DonorWaitingPage));
+            Navigated += (_, _) => UpdateMenuHighlight();
+            Loaded += (_, _) => UpdateMenuHighlight();
+        }
+
+        // Gleaners get their own request menu instead of the shopping tabs.
+        // These buttons live in the flyout header/footer, so Shell does not highlight them itself.
+        private void UpdateMenuHighlight()
+        {
+            var location = CurrentState?.Location?.ToString() ?? string.Empty;
+            var selected = Color.FromRgba(128, 128, 128, 64);
+            SupportersButton.BackgroundColor = location.Contains("Supporters") ? selected : Colors.Transparent;
+            LoginButton.BackgroundColor = location.Contains("Login") ? selected : Colors.Transparent;
+            GleanerRequestsButton.BackgroundColor = location.Contains("GleanerRequests") ? selected : Colors.Transparent;
+            BecomeGleanerButton.BackgroundColor = location.Contains("Register") ? selected : Colors.Transparent;
+        }
+
+        private static readonly Color HoverColor = Color.FromRgba(128, 128, 128, 40);
+
+        private void OnMenuPointerEntered(object? sender, PointerEventArgs e)
+        {
+            if (sender is Label label) label.BackgroundColor = HoverColor;
+        }
+
+        private void OnMenuPointerExited(object? sender, PointerEventArgs e)
+        {
+            if (sender is Label label) label.BackgroundColor = Colors.Transparent;
+            UpdateMenuHighlight();
+        }
+
+        private async void OnLoginClicked(object? sender, EventArgs e)
+        {
+            FlyoutIsPresented = false;
+            await GoToAsync("//Login");
+        }
+
+        // Opens the device's own map app (or the browser on Windows) with a food bank search around the user.
+        private async void OnFindFoodClicked(object? sender, EventArgs e)
+        {
+            FlyoutIsPresented = false;
+            DriverCoordinates? location = null;
+            try
+            {
+                var locationService = Handler?.MauiContext?.Services.GetRequiredService<IDeviceLocationService>();
+                location = locationService is null ? null : await locationService.GetCurrentLocationAsync();
+            }
+            catch (Exception)
+            {
+            }
+
+            var url = location is null
+                ? "https://www.google.com/maps/search/food+banks+near+me"
+                : FormattableString.Invariant($"https://www.google.com/maps/search/food+banks/@{location.Latitude:F5},{location.Longitude:F5},12z");
+            await Launcher.Default.OpenAsync(new Uri(url));
+        }
+
+        private async void OnSupportersClicked(object? sender, EventArgs e)
+        {
+            FlyoutIsPresented = false;
+            await GoToAsync("//Supporters");
+        }
+
+        private async void OnDonorStatusClicked(object? sender, EventArgs e)
+        {
+            FlyoutIsPresented = false;
+            await GoToAsync("//DonorStatus");
+        }
+
+        private async void OnGleanerRequestsClicked(object? sender, EventArgs e)
+        {
+            FlyoutIsPresented = false;
+            await GoToAsync("//GleanerRequests");
+        }
+
+        private async void OnBecomeGleanerClicked(object? sender, EventArgs e) => await BecomeAsync("Driver", "//GleanerRequests");
+
+        private async void OnBecomeDonorClicked(object? sender, EventArgs e) => await BecomeAsync("Restaurant", "//RestaurantList");
+
+        // Signed-in users add the role to their account; guests are sent to register instead.
+        private async Task BecomeAsync(string role, string destination)
+        {
+            FlyoutIsPresented = false;
+            if (currentRoles is null)
+            {
+                await GoToAsync("Register");
+                return;
+            }
+
+            try
+            {
+                var auth = Handler?.MauiContext?.Services.GetRequiredService<Services.IAuthClientService>()
+                    ?? throw new InvalidOperationException("The auth service is unavailable.");
+                var updated = await auth.AddRoleAsync(role);
+                if (updated is null)
+                {
+                    await DisplayAlert("Sign in again", "Please log in again to finish adding this role.", "OK");
+                    return;
+                }
+
+                ApplyRoles(updated.Roles);
+                await GoToAsync(destination);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException)
+            {
+                await DisplayAlert("Could not add role", ex.Message, "OK");
+            }
+        }
+
+        private IReadOnlyCollection<string>? currentRoles;
+
+        public void ApplyRoles(IEnumerable<string> roles)
+        {
+            currentRoles = roles.ToArray();
+            var hasDriver = currentRoles.Contains("Driver", StringComparer.OrdinalIgnoreCase);
+            var hasDonor = currentRoles.Contains("Restaurant", StringComparer.OrdinalIgnoreCase);
+            var isGleaner = hasDriver && !hasDonor;
+            GleanerRequestsTab.FlyoutItemIsVisible = hasDriver;
+            SetFlyoutItemIsVisible(DonorStatusItem, hasDonor);
+            SchedulePickupTab.FlyoutItemIsVisible = !isGleaner;
+            FoodDonorsTab.FlyoutItemIsVisible = !isGleaner;
+            CartTab.FlyoutItemIsVisible = !isGleaner;
+            BecomeGleanerButton.IsVisible = !hasDriver;
+            SetFlyoutItemIsVisible(BecomeDonorItem, !hasDonor);
         }
     }
 }

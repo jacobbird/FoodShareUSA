@@ -10,13 +10,16 @@ namespace FoodShareUSA.ViewModels;
 public sealed class DriverDashboardViewModel : INotifyPropertyChanged
 {
     private readonly IOrderWorkflowClient client;
+    private readonly IDeviceLocationService locationService;
     private bool isBusy;
     private string? message;
     private CancellationTokenSource? refreshCancellation;
 
-    public DriverDashboardViewModel(IOrderWorkflowClient client)
+    public DriverDashboardViewModel(IOrderWorkflowClient client, IDeviceLocationService locationService)
     {
         this.client = client;
+        this.locationService = locationService;
+        CheckInCommand = new Command(async () => await CheckInAsync());
         AcceptCommand = new Command<OrderWorkflowDto>(async order => await RespondAsync(order, true));
         DeclineCommand = new Command<OrderWorkflowDto>(async order => await RespondAsync(order, false));
         RouteCommand = new Command<OrderWorkflowDto>(async order => { if (order is not null) await client.OpenRouteAsync(order); });
@@ -29,6 +32,7 @@ public sealed class DriverDashboardViewModel : INotifyPropertyChanged
     public ICommand DeclineCommand { get; }
     public ICommand RouteCommand { get; }
     public ICommand RefreshCommand { get; }
+    public ICommand CheckInCommand { get; }
     public string? Message { get => message; private set => SetProperty(ref message, value); }
     public bool IsBusy { get => isBusy; private set => SetProperty(ref isBusy, value); }
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -67,7 +71,6 @@ public sealed class DriverDashboardViewModel : INotifyPropertyChanged
             var queue = await client.GetDriverQueueAsync(cancellationToken);
             Replace(Offers, queue.Offers);
             Replace(ActiveOrders, queue.ActiveOrders);
-            Message = null;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
@@ -76,6 +79,26 @@ public sealed class DriverDashboardViewModel : INotifyPropertyChanged
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    private async Task CheckInAsync()
+    {
+        try
+        {
+            var location = await locationService.GetCurrentLocationAsync();
+            if (location is null)
+            {
+                Message = "Could not get your location. Turn on location access and try again.";
+                return;
+            }
+
+            await client.CheckInDriverAsync(location.Latitude, location.Longitude);
+            Message = "Checked in. You can now receive pickup requests.";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            Message = "Check-in failed. Make sure you are logged in as a gleaner.";
         }
     }
 

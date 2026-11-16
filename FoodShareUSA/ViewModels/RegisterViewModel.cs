@@ -11,7 +11,9 @@ public sealed class RegisterViewModel : INotifyPropertyChanged
     private string email = string.Empty;
     private string password = string.Empty;
     private string displayName = string.Empty;
+    private string accountType = "Food Donor";
     private string? message;
+    private bool isError;
     private bool isBusy;
 
     public RegisterViewModel(IAuthClientService authService)
@@ -39,10 +41,24 @@ public sealed class RegisterViewModel : INotifyPropertyChanged
         set => SetProperty(ref displayName, value);
     }
 
+    public IReadOnlyList<string> AccountTypes { get; } = ["Food Donor", "Gleaner", "Both"];
+
+    public string AccountType
+    {
+        get => accountType;
+        set => SetProperty(ref accountType, value);
+    }
+
     public string? Message
     {
         get => message;
         private set => SetProperty(ref message, value);
+    }
+
+    public bool IsError
+    {
+        get => isError;
+        private set => SetProperty(ref isError, value);
     }
 
     public bool IsBusy
@@ -70,26 +86,71 @@ public sealed class RegisterViewModel : INotifyPropertyChanged
             return;
         }
 
+        var validationError = Validate();
+        if (validationError is not null)
+        {
+            IsError = true;
+            Message = validationError;
+            return;
+        }
+
         IsBusy = true;
         Message = null;
 
         try
         {
-            var result = await authService.RegisterAsync(Email.Trim(), Password, DisplayName.Trim());
+            var result = await authService.RegisterAsync(Email.Trim(), Password, DisplayName.Trim(), AccountType switch { "Gleaner" => "Driver", "Both" => "Restaurant,Driver", _ => "Restaurant" });
             if (result is null)
             {
+                IsError = true;
                 Message = "Registration failed.";
                 return;
             }
 
+            IsError = false;
             Message = "Registration successful. Redirecting to login...";
             await Task.Delay(750);
             await Shell.Current.GoToAsync("..");
+        }
+        catch (InvalidOperationException ex)
+        {
+            IsError = true;
+            Message = ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            IsError = true;
+            Message = "Could not reach the server. Make sure the API is running and try again.";
         }
         finally
         {
             IsBusy = false;
         }
+    }
+
+    private string? Validate()
+    {
+        if (string.IsNullOrWhiteSpace(DisplayName))
+        {
+            return "Enter your display name.";
+        }
+
+        var address = Email.Trim();
+        if (address.Length == 0 || !address.Contains('@') || !address.Contains('.', StringComparison.Ordinal))
+        {
+            return "Enter a valid email address.";
+        }
+
+        if (Password.Length < 6
+            || !Password.Any(char.IsDigit)
+            || !Password.Any(char.IsLower)
+            || !Password.Any(char.IsUpper)
+            || Password.All(char.IsLetterOrDigit))
+        {
+            return "Password needs at least 6 characters with an uppercase letter, a lowercase letter, a number and a symbol.";
+        }
+
+        return null;
     }
 
     private bool SetProperty<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)

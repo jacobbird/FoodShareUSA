@@ -28,7 +28,12 @@ public sealed class HttpOrderService(HttpClient httpClient) : IOrderService
                 using HttpResponseMessage response = await httpClient.SendAsync(request, cancellationToken);
                 if (!IsTransient(response.StatusCode) || attempt == maxAttempts)
                 {
-                    response.EnsureSuccessStatusCode();
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+                        throw new HttpRequestException($"{(int)response.StatusCode} {body}", null, response.StatusCode);
+                    }
+
                     return await response.Content.ReadFromJsonAsync<Order>(JsonOptions, cancellationToken)
                         ?? throw new InvalidOperationException("The order API returned an empty response.");
                 }

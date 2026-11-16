@@ -13,4 +13,10 @@ public interface IAuthService
     Task<bool> LogoutAsync(string refreshToken, CancellationToken cancellationToken = default);
 
     Task<bool> ConfirmEmailAsync(string userId, string token);
+
+    Task<(bool Succeeded, string Error)> AddRoleAsync(string userId, string role, CancellationToken cancellationToken = default);
+
+    Task<string?> CreatePasswordResetCodeAsync(string email);
+
+    Task<(bool Succeeded, string[] Errors)> ResetPasswordAsync(ResetPasswordRequest request);
 }

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="FoodShareUSA.LoginPage"
@@ -21,6 +21,7 @@
                     Style="{StaticResource Headline}"
                     SemanticProperties.HeadingLevel="Level1" />
 
+                <Label Text="Email" FontAttributes="Bold" Margin="0,0,0,-12" />
                 <Border Padding="4">
                     <Entry
                         x:Name="EmailEntry"
@@ -30,6 +31,7 @@
                         AutomationId="Email" />
                 </Border>
 
+                <Label Text="Password" FontAttributes="Bold" Margin="0,0,0,-12" />
                 <Border Padding="4">
                     <Entry
                         x:Name="PasswordEntry"
@@ -43,6 +45,11 @@
                     Text="Log in"
                     HorizontalOptions="Fill"
                     Command="{Binding LoginCommand}" />
+                <Label Text="Forgot password?" TextColor="#1D7A38" TextDecorations="Underline" HorizontalOptions="Start">
+                    <Label.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding ForgotPasswordCommand}" />
+                    </Label.GestureRecognizers>
+                </Label>
                 <Button
                     Text="Register"
                     HorizontalOptions="Fill"

@@ -8,6 +8,8 @@ public interface IOrderService
 
     Task<Order?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<Order>> GetWaitingOrdersAsync(CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<Order>> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Order>> GetByRestaurantIdAsync(Guid restaurantId, CancellationToken cancellationToken = default);

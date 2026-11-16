@@ -8,6 +8,9 @@ public sealed class OrderService(IOrderRepository repository) : IOrderService
     public Task<Order?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         repository.GetByIdAsync(id, cancellationToken);
 
+    public Task<IReadOnlyList<Order>> GetWaitingOrdersAsync(CancellationToken cancellationToken = default) =>
+        repository.GetUnassignedOrdersAsync(cancellationToken);
+
     public Task<IReadOnlyList<Order>> GetByUserIdAsync(
         Guid userId,
         CancellationToken cancellationToken = default) =>

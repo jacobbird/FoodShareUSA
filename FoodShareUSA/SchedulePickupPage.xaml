@@ -10,20 +10,20 @@
 
             <Border Padding="16">
                 <VerticalStackLayout Spacing="10">
-                    <Label Text="Choose a sample restaurant" FontAttributes="Bold" />
-                    <Picker Title="Select a restaurant"
+                    <Label Text="Choose a sample donor" FontAttributes="Bold" />
+                    <Picker Title="Select a donor"
                             ItemsSource="{Binding Restaurants}"
                             ItemDisplayBinding="{Binding Name}"
                             SelectedItem="{Binding SelectedRestaurant, Mode=TwoWay}" />
-                    <Button Text="Browse restaurants" Command="{Binding BrowseRestaurantsCommand}" />
+                    <Button Text="Browse donors" Command="{Binding BrowseRestaurantsCommand}" />
                 </VerticalStackLayout>
             </Border>
 
-            <Label Text="Restaurant name" FontAttributes="Bold" />
-            <Entry Placeholder="Select a restaurant to fill this in" Text="{Binding RestaurantName, Mode=TwoWay}" />
+            <Label Text="Donor name" FontAttributes="Bold" />
+            <Entry Placeholder="Select a donor to fill this in" Text="{Binding RestaurantName, Mode=TwoWay}" />
 
-            <Label Text="Restaurant address" FontAttributes="Bold" />
-            <Entry Placeholder="Select a restaurant to fill this in" Text="{Binding RestaurantAddress, Mode=TwoWay}" />
+            <Label Text="Donor address" FontAttributes="Bold" />
+            <Entry Placeholder="Select a donor to fill this in" Text="{Binding RestaurantAddress, Mode=TwoWay}" />
 
             <Label Text="Delivery time" FontAttributes="Bold" />
             <TimePicker Time="{Binding DeliveryTime}" />
@@ -44,7 +44,7 @@
             <DatePicker Date="{Binding StartDate}" MinimumDate="{Binding MinimumDate}" />
 
             <Label Text="{Binding Message}" TextColor="Green" />
-            <Button Text="Continue to restaurants" Command="{Binding ContinueCommand}" />
+            <Button Text="Continue to donors" Command="{Binding ContinueCommand}" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

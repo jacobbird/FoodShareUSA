@@ -22,9 +22,9 @@ public sealed class RestaurantListViewModel : INotifyPropertyChanged
         OpenMapCommand = new AsyncRelayCommand<Restaurant>(OpenMapAsync);
     }
 
-    public string Title => "Restaurants";
+    public string Title => "Food Donors";
 
-    public string Description => "Discover restaurants sharing food with the community.";
+    public string Description => "Discover donors sharing food with the community.";
 
     public ObservableCollection<Restaurant> Restaurants { get; } = [];
 
@@ -104,7 +104,7 @@ public sealed class RestaurantListViewModel : INotifyPropertyChanged
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            ErrorMessage = "Restaurants could not be loaded. Please try again.";
+            ErrorMessage = "Food Donors could not be loaded. Please try again.";
         }
         finally
         {

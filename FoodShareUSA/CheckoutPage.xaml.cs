@@ -14,6 +14,7 @@ public partial class CheckoutPage : ContentPage
 
         BindingContext = new CheckoutViewModel(
             services.GetRequiredService<ICartService>(),
-            services.GetRequiredService<IOrderService>());
+            services.GetRequiredService<IOrderService>(),
+            services.GetRequiredService<IPickupScheduleService>());
     }
 }

@@ -136,7 +136,7 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
     {
         if (SelectedRestaurant is null)
         {
-            Message = "Choose a restaurant from the sample list first.";
+            Message = "Choose a donor from the sample list first.";
             return;
         }
 
@@ -148,7 +148,7 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
 
         if (string.IsNullOrWhiteSpace(RestaurantName) || string.IsNullOrWhiteSpace(RestaurantAddress))
         {
-            Message = "Enter the restaurant name and address.";
+            Message = "Enter the donor name and address.";
             return;
         }
 
@@ -187,7 +187,7 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
     {
         if (SelectedRestaurant is null)
         {
-            Message = "Choose a restaurant from the sample list first.";
+            Message = "Choose a donor from the sample list first.";
             return;
         }
 

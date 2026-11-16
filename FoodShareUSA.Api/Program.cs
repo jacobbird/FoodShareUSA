@@ -49,7 +49,7 @@ builder.Services.AddSignalR();
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("CustomerPolicy", policy =>
-        policy.RequireAuthenticatedUser().RequireRole("User", "Admin"));
+        policy.RequireAuthenticatedUser().RequireRole("User", "Restaurant", "Admin"));
 
     options.AddPolicy("RestaurantPolicy", policy =>
         policy.RequireAuthenticatedUser().RequireRole("Restaurant", "Admin"));
@@ -138,6 +138,35 @@ app.MapPost("/api/auth/confirm-email", async (ConfirmEmailRequest request, IAuth
     return confirmed ? Results.Ok(new { message = "Email confirmed." }) : Results.BadRequest(new { error = "Email confirmation failed." });
 });
 
+app.MapPost("/api/auth/roles", async (AddRoleRequest request, HttpContext httpContext, IAuthService authService, CancellationToken cancellationToken) =>
+{
+    var userId = httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    if (string.IsNullOrWhiteSpace(userId))
+    {
+        return Results.Unauthorized();
+    }
+
+    var result = await authService.AddRoleAsync(userId, request.Role, cancellationToken);
+    return result.Succeeded ? Results.Ok(new { message = "Role added." }) : Results.BadRequest(new { errors = new[] { result.Error } });
+}).RequireAuthorization();
+
+// No email sender is configured, so the reset code is only returned to the caller in Development.
+app.MapPost("/api/auth/forgot-password", async (ForgotPasswordRequest request, IAuthService authService, IWebHostEnvironment environment) =>
+{
+    var code = string.IsNullOrWhiteSpace(request.Email) ? null : await authService.CreatePasswordResetCodeAsync(request.Email.Trim());
+    return Results.Ok(new
+    {
+        message = "If that email is registered, a reset code has been created.",
+        resetCode = environment.IsDevelopment() ? code : null
+    });
+});
+
+app.MapPost("/api/auth/reset-password", async (ResetPasswordRequest request, IAuthService authService) =>
+{
+    var result = await authService.ResetPasswordAsync(request);
+    return result.Succeeded ? Results.Ok(new { message = "Password has been reset." }) : Results.BadRequest(new { errors = result.Errors });
+});
+
 app.MapGet("/api/profile", async (HttpContext httpContext, IProfileService profileService) =>
 {
     var userId = httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
@@ -213,7 +242,18 @@ app.MapGet("/api/orders/{id:guid}", async (Guid id, IOrderService orderService, 
     return order is null ? Results.NotFound() : Results.Ok(order);
 }).RequireAuthorization();
 
-app.MapPost("/api/orders", async (CreateOrderRequest request, IOrderService orderService, CancellationToken cancellationToken) =>
+app.MapGet("/api/orders/{id:guid}/gleaner-queue", async (Guid id, IOrderService orderService, CancellationToken cancellationToken) =>
+{
+    var order = await orderService.GetByIdAsync(id, cancellationToken);
+    if (order is null)
+    {
+        return Results.NotFound();
+    }
+
+    var waiting = await orderService.GetWaitingOrdersAsync(cancellationToken);
+    return Results.Ok(GleanerCrews.GetStatus(order, waiting));
+}).RequireAuthorization("CustomerPolicy");
+app.MapPost("/api/orders", async (CreateOrderRequest request, IOrderService orderService, AppDbContext dbContext, CancellationToken cancellationToken) =>
 {
     if ((!request.CustomerId.HasValue && request.UserId == Guid.Empty)
         || request.Items is null
@@ -225,6 +265,21 @@ app.MapPost("/api/orders", async (CreateOrderRequest request, IOrderService orde
     if (request.Items.Any(item => item.Quantity <= 0 || item.UnitPrice < 0))
     {
         return Results.BadRequest(new { error = "Order item quantity must be greater than zero and price cannot be negative." });
+    }
+
+    // Gleaners are matched by distance to the pickup point, so default it to the donor's location.
+    var pickupLatitude = request.PickupLatitude;
+    var pickupLongitude = request.PickupLongitude;
+    if (pickupLatitude is null || pickupLongitude is null)
+    {
+        var donorId = request.Items[0].RestaurantId;
+        var donor = await dbContext.Restaurants.AsNoTracking()
+            .FirstOrDefaultAsync(candidate => candidate.Id == donorId, cancellationToken);
+        if (donor is not null)
+        {
+            pickupLatitude = donor.Latitude;
+            pickupLongitude = donor.Longitude;
+        }
     }
 
     var orderId = Guid.NewGuid();
@@ -249,8 +304,8 @@ app.MapPost("/api/orders", async (CreateOrderRequest request, IOrderService orde
         items.Sum(item => item.TotalPrice),
         request.PickupAddress,
         PaymentStatuses.Pending,
-        request.PickupLatitude,
-        request.PickupLongitude);
+        pickupLatitude,
+        pickupLongitude);
 
     order = order with { CustomerId = request.CustomerId };
 

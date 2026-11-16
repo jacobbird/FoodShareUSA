@@ -41,16 +41,95 @@ public sealed class AuthService(
             return (false, string.Empty, request.Email, string.Empty, result.Errors.Select(error => error.Description).ToArray());
         }
 
-        var role = string.IsNullOrWhiteSpace(request.Role) ? "User" : request.Role.Trim();
-        if (!await roleManager.RoleExistsAsync(role))
+        // A comma-separated role (for example "Restaurant,Driver") gives the account several roles.
+        var roles = (request.Role ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (roles.Count == 0)
         {
-            await roleManager.CreateAsync(new IdentityRole(role));
+            roles.Add("User");
         }
 
-        await userManager.AddToRoleAsync(user, role);
+        foreach (var role in roles)
+        {
+            if (!await roleManager.RoleExistsAsync(role))
+            {
+                await roleManager.CreateAsync(new IdentityRole(role));
+            }
+
+            await userManager.AddToRoleAsync(user, role);
+        }
+
+        if (roles.Contains("Restaurant", StringComparer.OrdinalIgnoreCase))
+        {
+            await CreateDonorCatalogEntryAsync(user, cancellationToken);
+        }
+
         var confirmationToken = await userManager.GenerateEmailConfirmationTokenAsync(user);
         var encodedToken = Convert.ToBase64String(Encoding.UTF8.GetBytes(confirmationToken));
         return (true, user.Id, user.Email ?? request.Email, encodedToken, []);
+    }
+
+    // Orders are owned by the donor whose catalog id equals the account id, so each donor needs a catalog entry.
+    private async Task CreateDonorCatalogEntryAsync(ApplicationUser user, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(user.Id, out var donorId) || await dbContext.Restaurants.AnyAsync(donor => donor.Id == donorId, cancellationToken))
+        {
+            return;
+        }
+
+        dbContext.Restaurants.Add(new RestaurantCatalog
+        {
+            Id = donorId,
+            Name = string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email ?? "Food donor" : user.DisplayName.Trim(),
+            Description = "New food donor.",
+            Address = "Seattle, WA",
+            Availability = "Hours not set",
+            Latitude = 47.6062,
+            Longitude = -122.3321
+        });
+
+        // New donors start with the same standard menu the other donors show.
+        var standardMenu = await dbContext.MenuItems.AsNoTracking()
+            .Where(item => dbContext.Restaurants.Any(donor => donor.Id == item.RestaurantId && donor.Name == "Community Kitchen"))
+            .ToListAsync(cancellationToken);
+        dbContext.MenuItems.AddRange(standardMenu.Select(item => item with { Id = Guid.NewGuid(), RestaurantId = donorId }));
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<(bool Succeeded, string Error)> AddRoleAsync(string userId, string role, CancellationToken cancellationToken = default)
+    {
+        var normalized = role.Trim().Equals("Restaurant", StringComparison.OrdinalIgnoreCase) ? "Restaurant"
+            : role.Trim().Equals("Driver", StringComparison.OrdinalIgnoreCase) ? "Driver"
+            : null;
+        if (normalized is null)
+        {
+            return (false, "Only the Restaurant (Food Donor) and Driver (Gleaner) roles can be added.");
+        }
+
+        var user = await userManager.FindByIdAsync(userId);
+        if (user is null)
+        {
+            return (false, "Account not found.");
+        }
+
+        if (!await roleManager.RoleExistsAsync(normalized))
+        {
+            await roleManager.CreateAsync(new IdentityRole(normalized));
+        }
+
+        if (!await userManager.IsInRoleAsync(user, normalized))
+        {
+            await userManager.AddToRoleAsync(user, normalized);
+        }
+
+        if (normalized == "Restaurant")
+        {
+            await CreateDonorCatalogEntryAsync(user, cancellationToken);
+        }
+
+        return (true, string.Empty);
     }
 
     public async Task<AuthResponse?> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
@@ -116,6 +195,43 @@ public sealed class AuthService(
         var decodedToken = Encoding.UTF8.GetString(Convert.FromBase64String(token));
         var result = await userManager.ConfirmEmailAsync(user, decodedToken);
         return result.Succeeded;
+    }
+
+    public async Task<string?> CreatePasswordResetCodeAsync(string email)
+    {
+        var user = await userManager.FindByEmailAsync(email);
+        if (user is null)
+        {
+            return null;
+        }
+
+        var token = await userManager.GeneratePasswordResetTokenAsync(user);
+        return Convert.ToBase64String(Encoding.UTF8.GetBytes(token));
+    }
+
+    public async Task<(bool Succeeded, string[] Errors)> ResetPasswordAsync(ResetPasswordRequest request)
+    {
+        const string invalid = "The reset code is invalid or has expired.";
+        var user = await userManager.FindByEmailAsync(request.Email);
+        if (user is null)
+        {
+            return (false, [invalid]);
+        }
+
+        string token;
+        try
+        {
+            token = Encoding.UTF8.GetString(Convert.FromBase64String(request.Code.Trim()));
+        }
+        catch (FormatException)
+        {
+            return (false, [invalid]);
+        }
+
+        var result = await userManager.ResetPasswordAsync(user, token, request.NewPassword);
+        return result.Succeeded
+            ? (true, [])
+            : (false, result.Errors.Select(error => error.Description).ToArray());
     }
 
     private async Task<AuthResponse> CreateTokensAsync(ApplicationUser user, CancellationToken cancellationToken)

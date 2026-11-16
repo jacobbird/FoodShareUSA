@@ -2,7 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="FoodShareUSA.RestaurantListPage"
-             Title="Restaurants">
+             Title="Food Donors">
 
     <Grid Padding="30" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="16">
         <Image
@@ -38,7 +38,7 @@
             <CollectionView.EmptyView>
                 <VerticalStackLayout Spacing="8">
                     <Label Text="{Binding ErrorMessage}" TextColor="Red" />
-                    <Label Text="No restaurants are currently available." />
+                    <Label Text="No donors are currently available." />
                 </VerticalStackLayout>
             </CollectionView.EmptyView>
             <CollectionView.ItemTemplate>

@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Maui;
+using CommunityToolkit.Maui;
 using FoodShareUSA.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -31,6 +31,11 @@ namespace FoodShareUSA
                 client.BaseAddress = GetApiBaseAddress(serviceProvider.GetRequiredService<IConfiguration>());
             }).AddHttpMessageHandler<AuthTokenHandler>();
 
+            builder.Services.AddHttpClient<IGleanerQueueService, HttpGleanerQueueService>((serviceProvider, client) =>
+            {
+                client.BaseAddress = GetApiBaseAddress(serviceProvider.GetRequiredService<IConfiguration>());
+            }).AddHttpMessageHandler<AuthTokenHandler>();
+
             builder.Services.AddSingleton<ICartService, CartService>();
             builder.Services.AddSingleton<IPickupScheduleService, SqlitePickupScheduleService>();
             builder.Services.AddSingleton<IDeviceLocationService, DeviceLocationService>();
@@ -56,9 +61,10 @@ namespace FoodShareUSA
 
         private static Uri GetApiBaseAddress(IConfiguration configuration)
         {
-            var baseUrl = OperatingSystem.IsWindows()
+            // Android reaches the dev API through "adb reverse tcp:62378 tcp:62378", so localhost works on both.
+            var baseUrl = OperatingSystem.IsWindows() || OperatingSystem.IsAndroid()
                 ? "http://localhost:62378/"
-                : configuration["ApiSettings:BaseUrl"];
+                : configuration["ApiSettings:BaseUrl"] ?? "http://localhost:62378/";
 
             if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri))
             {

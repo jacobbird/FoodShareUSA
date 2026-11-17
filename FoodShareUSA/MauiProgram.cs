@@ -31,6 +31,11 @@ namespace FoodShareUSA
                 client.BaseAddress = GetApiBaseAddress(serviceProvider.GetRequiredService<IConfiguration>());
             }).AddHttpMessageHandler<AuthTokenHandler>();
 
+            builder.Services.AddHttpClient<ICrewService, HttpCrewService>((serviceProvider, client) =>
+            {
+                client.BaseAddress = GetApiBaseAddress(serviceProvider.GetRequiredService<IConfiguration>());
+            }).AddHttpMessageHandler<AuthTokenHandler>();
+
             builder.Services.AddHttpClient<IGleanerQueueService, HttpGleanerQueueService>((serviceProvider, client) =>
             {
                 client.BaseAddress = GetApiBaseAddress(serviceProvider.GetRequiredService<IConfiguration>());

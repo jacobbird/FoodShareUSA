@@ -97,15 +97,19 @@ public sealed class CartViewModel : INotifyPropertyChanged
         }
     }
 
-    private Task GetGleanerAsync()
+    private async Task GetGleanerAsync()
     {
         if (checkout is null)
         {
-            return Shell.Current.GoToAsync("Checkout");
+            await Shell.Current.GoToAsync("Checkout");
+            return;
         }
 
-        checkout.PlaceOrderCommand.Execute(null);
-        return Task.CompletedTask;
+        await checkout.PlaceOrderAsync();
+        if (!string.IsNullOrEmpty(checkout.ErrorMessage))
+        {
+            await Shell.Current.DisplayAlert("Get a Gleaner", checkout.ErrorMessage, "OK");
+        }
     }
 
     private static Task BrowseRestaurantsAsync()

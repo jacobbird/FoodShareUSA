@@ -12,7 +12,7 @@ public interface IOrderRepository
 
     Task<IReadOnlyList<Order>> GetUnassignedOrdersAsync(CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<Order>> GetByRestaurantIdAsync(Guid restaurantId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Order>> GetByRestaurantIdAsync(Guid restaurantId, CancellationToken cancellationToken = default, DateTimeOffset? from = null, DateTimeOffset? to = null);
 
     Task<IReadOnlyList<Order>> GetByDriverIdAsync(Guid driverId, CancellationToken cancellationToken = default);
 
@@ -23,6 +23,8 @@ public interface IOrderRepository
     Task<Order?> UpdateStatusAsync(Guid id, string status, CancellationToken cancellationToken = default);
 
     Task<Order?> AssignDriverAsync(Guid id, DriverAssignment assignment, CancellationToken cancellationToken = default);
+
+    Task<bool> TryClaimAsync(Guid id, DriverAssignment assignment, CancellationToken cancellationToken = default);
 
     Task<bool> TryAssignDriverAsync(Guid id, DriverAssignment assignment, CancellationToken cancellationToken = default);
 

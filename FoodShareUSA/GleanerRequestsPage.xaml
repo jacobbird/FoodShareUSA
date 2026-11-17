@@ -12,10 +12,41 @@
         <ScrollView>
             <VerticalStackLayout Padding="16" Spacing="12">
                 <Label Text="Gleaner Requests" Style="{StaticResource Headline}" />
+                <VerticalStackLayout x:Name="DonorCrewSection" Spacing="8" IsVisible="False">
+                    <Label Text="Your gleaner crews" FontAttributes="Bold" FontSize="18" />
+                    <VerticalStackLayout x:Name="DonorCrewList" Spacing="8" />
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="GleanerCrewSection" Spacing="8" IsVisible="False">
+                    <Label Text="Gleaner crews" FontAttributes="Bold" FontSize="18" />
+                    <VerticalStackLayout x:Name="GleanerCrewList" Spacing="8" />
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="DriverSection" Spacing="12">
                 <Label Text="Check in so donors' pickup requests can be sent to you." />
                 <Button Text="Check in at my location" Command="{Binding CheckInCommand}" />
                 <Button Text="Refresh" Command="{Binding RefreshCommand}" />
                 <Label Text="{Binding Message}" TextColor="#B3261E" />
+
+                <Label Text="Open requests from donors" FontAttributes="Bold" FontSize="18" />
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding OpenRequests}" Spacing="8">
+                    <BindableLayout.EmptyView>
+                        <Label Text="No open requests right now." />
+                    </BindableLayout.EmptyView>
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate>
+                            <Border Padding="12" StrokeShape="RoundRectangle 8" BackgroundColor="#F2FFFFFF">
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="{Binding Items[0].RestaurantName, StringFormat='Pickup from {0}'}" FontAttributes="Bold" />
+                                    <Label Text="{Binding PickupAddress.Street}" />
+                                    <Label Text="{Binding CreatedAt, StringFormat='Requested {0:g}'}" />
+                                    <Label Text="{Binding Id, StringFormat='Order ID: {0}'}" FontSize="12" />
+                                    <Button Text="Accept request"
+                                            Command="{Binding Source={RelativeSource AncestorType={x:Type vm:DriverDashboardViewModel}}, Path=AcceptRequestCommand}"
+                                            CommandParameter="{Binding .}" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
 
                 <Label Text="New pickup requests" FontAttributes="Bold" FontSize="18" />
                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding Offers}" Spacing="8">
@@ -63,6 +94,7 @@
                             </Border>
                         </DataTemplate>
                     </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
                 </VerticalStackLayout>
             </VerticalStackLayout>
         </ScrollView>

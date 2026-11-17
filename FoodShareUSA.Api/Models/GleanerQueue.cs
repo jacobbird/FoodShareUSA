@@ -17,15 +17,24 @@ public static class GleanerCrews
         "Gleaner Crew C"
     ];
 
-    // The crew is derived from the order id so an order keeps the same crew for its whole life.
-    public static string CrewFor(Guid orderId) =>
-        Names[(int)(BitConverter.ToUInt32(orderId.ToByteArray(), 0) % (uint)Names.Count)];
+    public const string NoCrew = "No crew yet";
+
+    public static string CrewFor(Guid orderId) => CrewFor(orderId, Names);
+
+    // The crew is derived from the order id so an order keeps the same crew while the set of crews is unchanged.
+    public static string CrewFor(Guid orderId, IReadOnlyList<string> crewNames) =>
+        crewNames.Count == 0
+            ? NoCrew
+            : crewNames[(int)(BitConverter.ToUInt32(orderId.ToByteArray(), 0) % (uint)crewNames.Count)];
+
+    public static GleanerQueueStatus GetStatus(Order order, IReadOnlyList<Order> waitingOrders) =>
+        GetStatus(order, waitingOrders, Names);
 
     // waitingOrders must be the orders still waiting for pickup, oldest first.
-    public static GleanerQueueStatus GetStatus(Order order, IReadOnlyList<Order> waitingOrders)
+    public static GleanerQueueStatus GetStatus(Order order, IReadOnlyList<Order> waitingOrders, IReadOnlyList<string> crewNames)
     {
-        var crew = CrewFor(order.Id);
-        var crewLine = waitingOrders.Where(waiting => CrewFor(waiting.Id) == crew).ToArray();
+        var crew = CrewFor(order.Id, crewNames);
+        var crewLine = waitingOrders.Where(waiting => CrewFor(waiting.Id, crewNames) == crew).ToArray();
         var index = Array.FindIndex(crewLine, waiting => waiting.Id == order.Id);
 
         return index < 0

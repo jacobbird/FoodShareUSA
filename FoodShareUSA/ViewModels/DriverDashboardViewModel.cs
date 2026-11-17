@@ -21,6 +21,7 @@ public sealed class DriverDashboardViewModel : INotifyPropertyChanged
         this.locationService = locationService;
         CheckInCommand = new Command(async () => await CheckInAsync());
         AcceptCommand = new Command<OrderWorkflowDto>(async order => await RespondAsync(order, true));
+        AcceptRequestCommand = new Command<OrderWorkflowDto>(async order => await AcceptRequestAsync(order));
         DeclineCommand = new Command<OrderWorkflowDto>(async order => await RespondAsync(order, false));
         RouteCommand = new Command<OrderWorkflowDto>(async order => { if (order is not null) await client.OpenRouteAsync(order); });
         RefreshCommand = new Command(async () => await LoadAsync());
@@ -28,6 +29,8 @@ public sealed class DriverDashboardViewModel : INotifyPropertyChanged
 
     public ObservableCollection<OrderWorkflowDto> Offers { get; } = [];
     public ObservableCollection<OrderWorkflowDto> ActiveOrders { get; } = [];
+    public ObservableCollection<OrderWorkflowDto> OpenRequests { get; } = [];
+    public ICommand AcceptRequestCommand { get; }
     public ICommand AcceptCommand { get; }
     public ICommand DeclineCommand { get; }
     public ICommand RouteCommand { get; }
@@ -71,6 +74,7 @@ public sealed class DriverDashboardViewModel : INotifyPropertyChanged
             var queue = await client.GetDriverQueueAsync(cancellationToken);
             Replace(Offers, queue.Offers);
             Replace(ActiveOrders, queue.ActiveOrders);
+            Replace(OpenRequests, await client.GetOpenRequestsAsync(cancellationToken));
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
@@ -102,6 +106,22 @@ public sealed class DriverDashboardViewModel : INotifyPropertyChanged
         }
     }
 
+    private async Task AcceptRequestAsync(OrderWorkflowDto? order)
+    {
+        if (order is null) return;
+        try
+        {
+            await client.AcceptRequestAsync(order.Id);
+            Message = "Request accepted. It is now in your active pickups.";
+            await LoadAsync();
+        }
+        catch (HttpRequestException)
+        {
+            Message = "This request is no longer available. Refresh and try again.";
+            await LoadAsync();
+        }
+    }
+
     private async Task RespondAsync(OrderWorkflowDto? order, bool accept)
     {
         if (order is null) return;
@@ -119,7 +139,7 @@ public sealed class DriverDashboardViewModel : INotifyPropertyChanged
     private static void Replace(ObservableCollection<OrderWorkflowDto> target, IEnumerable<OrderWorkflowDto> source)
     {
         target.Clear();
-        foreach (var item in source) target.Add(item);
+        foreach (var item in source.OrderByDescending(order => order.CreatedAt)) target.Add(item);
     }
 
     private void SetProperty<T>(ref T field, T value, [CallerMemberName] string? name = null)

@@ -26,6 +26,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<MenuCatalogItem> MenuItems => Set<MenuCatalogItem>();
 
+    public DbSet<GleanerCrew> Crews => Set<GleanerCrew>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -82,6 +84,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         restaurant.Property(entity => entity.Description).IsRequired();
         restaurant.Property(entity => entity.Address).IsRequired();
         restaurant.Property(entity => entity.Availability).IsRequired();
+
+        var crew = modelBuilder.Entity<GleanerCrew>();
+        crew.HasKey(entity => entity.Id);
+        crew.Property(entity => entity.Name).IsRequired().HasMaxLength(80);
+        crew.Property(entity => entity.Members).IsRequired();
 
         var menuItem = modelBuilder.Entity<MenuCatalogItem>();
         menuItem.HasKey(entity => entity.Id);

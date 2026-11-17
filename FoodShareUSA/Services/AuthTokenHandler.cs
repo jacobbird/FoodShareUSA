@@ -29,7 +29,7 @@ public sealed class AuthTokenHandler(ITokenStore tokenStore) : DelegatingHandler
             return response;
         }
 
-        var refreshRequest = new HttpRequestMessage(HttpMethod.Post, "api/auth/refresh")
+        var refreshRequest = new HttpRequestMessage(HttpMethod.Post, new Uri(request.RequestUri!, "/api/auth/refresh"))
         {
             Content = JsonContent.Create(new { RefreshToken = refreshToken })
         };

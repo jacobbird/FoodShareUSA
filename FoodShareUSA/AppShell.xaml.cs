@@ -6,11 +6,14 @@ namespace FoodShareUSA
         public AppShell()
         {
             InitializeComponent();
+            ApplyMenu(signedIn: false, hasDriver: false, hasDonor: false);
             Routing.RegisterRoute("RestaurantDetail", typeof(RestaurantDetailPage));
             Routing.RegisterRoute("Register", typeof(RegisterPage));
             Routing.RegisterRoute("ForgotPassword", typeof(ForgotPasswordPage));
             Routing.RegisterRoute("Checkout", typeof(CheckoutPage));
             Routing.RegisterRoute("DonorWaiting", typeof(DonorWaitingPage));
+            Routing.RegisterRoute("GleanerCredentials", typeof(GleanerCredentialsPage));
+            Routing.RegisterRoute("DonorCredentials", typeof(DonorCredentialsPage));
             Navigated += (_, _) => UpdateMenuHighlight();
             Loaded += (_, _) => UpdateMenuHighlight();
         }
@@ -23,6 +26,8 @@ namespace FoodShareUSA
             var selected = Color.FromRgba(128, 128, 128, 64);
             SupportersButton.BackgroundColor = location.Contains("Supporters") ? selected : Colors.Transparent;
             LoginButton.BackgroundColor = location.Contains("Login") ? selected : Colors.Transparent;
+            CrewsButton.BackgroundColor = location.Contains("Crews") ? selected : Colors.Transparent;
+            RequestsButton.BackgroundColor = location.Contains("DonorRequests") ? selected : Colors.Transparent;
             GleanerRequestsButton.BackgroundColor = location.Contains("GleanerRequests") ? selected : Colors.Transparent;
             BecomeGleanerButton.BackgroundColor = location.Contains("Register") ? selected : Colors.Transparent;
         }
@@ -72,11 +77,18 @@ namespace FoodShareUSA
             await GoToAsync("//Supporters");
         }
 
-        private async void OnDonorStatusClicked(object? sender, EventArgs e)
+        private async void OnCrewsClicked(object? sender, EventArgs e)
         {
             FlyoutIsPresented = false;
-            await GoToAsync("//DonorStatus");
+            await GoToAsync("//Crews");
         }
+
+        private async void OnRequestsClicked(object? sender, EventArgs e)
+        {
+            FlyoutIsPresented = false;
+            await GoToAsync("//DonorRequests");
+        }
+
 
         private async void OnGleanerRequestsClicked(object? sender, EventArgs e)
         {
@@ -84,9 +96,21 @@ namespace FoodShareUSA
             await GoToAsync("//GleanerRequests");
         }
 
-        private async void OnBecomeGleanerClicked(object? sender, EventArgs e) => await BecomeAsync("Driver", "//GleanerRequests");
+        private async void OnShowDonorCredentialsClicked(object? sender, EventArgs e)
+        {
+            FlyoutIsPresented = false;
+            await GoToAsync("DonorCredentials");
+        }
 
-        private async void OnBecomeDonorClicked(object? sender, EventArgs e) => await BecomeAsync("Restaurant", "//RestaurantList");
+        private async void OnShowGleanerCredentialsClicked(object? sender, EventArgs e)
+        {
+            FlyoutIsPresented = false;
+            await GoToAsync("GleanerCredentials");
+        }
+
+        private async void OnBecomeGleanerClicked(object? sender, EventArgs e) => await BecomeAsync("Driver", "GleanerCredentials");
+
+        private async void OnBecomeDonorClicked(object? sender, EventArgs e) => await BecomeAsync("Restaurant", "DonorCredentials");
 
         // Signed-in users add the role to their account; guests are sent to register instead.
         private async Task BecomeAsync(string role, string destination)
@@ -95,6 +119,12 @@ namespace FoodShareUSA
             if (currentRoles is null)
             {
                 await GoToAsync("Register");
+                return;
+            }
+
+            if (currentRoles.Contains(role, StringComparer.OrdinalIgnoreCase))
+            {
+                await DisplayAlert("Already issued", "Credentials can only be issued once for this role.", "OK");
                 return;
             }
 
@@ -120,17 +150,33 @@ namespace FoodShareUSA
 
         private IReadOnlyCollection<string>? currentRoles;
 
+        public IReadOnlyCollection<string>? CurrentRoles => currentRoles;
+
         public void ApplyRoles(IEnumerable<string> roles)
         {
             currentRoles = roles.ToArray();
-            var hasDriver = currentRoles.Contains("Driver", StringComparer.OrdinalIgnoreCase);
-            var hasDonor = currentRoles.Contains("Restaurant", StringComparer.OrdinalIgnoreCase);
+            ApplyMenu(signedIn: true,
+                hasDriver: currentRoles.Contains("Driver", StringComparer.OrdinalIgnoreCase),
+                hasDonor: currentRoles.Contains("Restaurant", StringComparer.OrdinalIgnoreCase));
+        }
+
+        // Until the user is properly signed in only Supporters, Login, Find Food and the two Become options are shown.
+        private void ApplyMenu(bool signedIn, bool hasDriver, bool hasDonor)
+        {
             var isGleaner = hasDriver && !hasDonor;
-            GleanerRequestsTab.FlyoutItemIsVisible = hasDriver;
-            SetFlyoutItemIsVisible(DonorStatusItem, hasDonor);
-            SchedulePickupTab.FlyoutItemIsVisible = !isGleaner;
-            FoodDonorsTab.FlyoutItemIsVisible = !isGleaner;
-            CartTab.FlyoutItemIsVisible = !isGleaner;
+            DonorHeading.IsVisible = signedIn;
+            DonorDivider.IsVisible = signedIn;
+            GleanerHeading.IsVisible = signedIn;
+            GleanerDivider.IsVisible = signedIn;
+            HomeTab.FlyoutItemIsVisible = signedIn;
+            GleanerRequestsButton.IsVisible = hasDriver || hasDonor;
+            CrewsButton.IsVisible = hasDriver;
+            RequestsButton.IsVisible = hasDonor;
+            ShowDonorCredentialsButton.IsVisible = hasDonor;
+            ShowGleanerCredentialsButton.IsVisible = hasDriver;
+            SchedulePickupTab.FlyoutItemIsVisible = signedIn && !isGleaner;
+            FoodDonorsTab.FlyoutItemIsVisible = signedIn && !isGleaner;
+            CartTab.FlyoutItemIsVisible = signedIn && !isGleaner;
             BecomeGleanerButton.IsVisible = !hasDriver;
             SetFlyoutItemIsVisible(BecomeDonorItem, !hasDonor);
         }

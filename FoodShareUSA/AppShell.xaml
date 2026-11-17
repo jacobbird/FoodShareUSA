@@ -14,6 +14,7 @@
         FlyoutItemIsVisible="False" />
 
     <ShellContent
+        x:Name="HomeTab"
         Title="Home"
         ContentTemplate="{DataTemplate local:HomePage}"
         Route="Home" />
@@ -41,9 +42,8 @@
         ContentTemplate="{DataTemplate local:CartPage}"
         Route="Cart" />
 
-    <ShellContent Title="Donor Status" ContentTemplate="{DataTemplate local:DonorStatusPage}" Route="DonorStatus" FlyoutItemIsVisible="False" />
-
-    <MenuItem x:Name="DonorStatusItem" Text="Donor Status" Clicked="OnDonorStatusClicked" Shell.FlyoutItemIsVisible="False" />
+    <ShellContent Title="Crews" ContentTemplate="{DataTemplate local:CrewsPage}" Route="Crews" FlyoutItemIsVisible="False" />
+    <ShellContent Title="Requests" ContentTemplate="{DataTemplate local:RequestsPage}" Route="DonorRequests" FlyoutItemIsVisible="False" />
 
     <MenuItem x:Name="BecomeDonorItem" Text="Become a Food Donor" Clicked="OnBecomeDonorClicked" />
 
@@ -85,17 +85,21 @@
             <Label x:Name="SupportersButton" Text="Supporters" FontSize="15" Padding="16,10" BackgroundColor="Transparent"><Label.GestureRecognizers><TapGestureRecognizer Tapped="OnSupportersClicked" /><PointerGestureRecognizer PointerEntered="OnMenuPointerEntered" PointerExited="OnMenuPointerExited" /></Label.GestureRecognizers></Label>
             <Label x:Name="LoginButton" Text="Login" FontSize="15" Padding="16,10" BackgroundColor="Transparent"><Label.GestureRecognizers><TapGestureRecognizer Tapped="OnLoginClicked" /><PointerGestureRecognizer PointerEntered="OnMenuPointerEntered" PointerExited="OnMenuPointerExited" /></Label.GestureRecognizers></Label>
             <Label x:Name="FindFoodButton" Text="Find Food" FontSize="15" Padding="16,10" BackgroundColor="Transparent"><Label.GestureRecognizers><TapGestureRecognizer Tapped="OnFindFoodClicked" /><PointerGestureRecognizer PointerEntered="OnMenuPointerEntered" PointerExited="OnMenuPointerExited" /></Label.GestureRecognizers></Label>
-            <Label Text="FOOD DONOR" FontAttributes="Bold" FontSize="12" Margin="16,0,16,0" />
-            <BoxView HeightRequest="1" Color="Gray" Margin="12,0" />
+            <Label x:Name="DonorHeading" Text="FOOD DONOR" FontAttributes="Bold" FontSize="12" Margin="16,0,16,0" IsVisible="False" />
+            <BoxView x:Name="DonorDivider" HeightRequest="1" Color="Gray" Margin="12,0" IsVisible="False" />
+            <Label x:Name="RequestsButton" Text="Requests" FontSize="15" Padding="16,10" IsVisible="False" BackgroundColor="Transparent"><Label.GestureRecognizers><TapGestureRecognizer Tapped="OnRequestsClicked" /><PointerGestureRecognizer PointerEntered="OnMenuPointerEntered" PointerExited="OnMenuPointerExited" /></Label.GestureRecognizers></Label>
         </VerticalStackLayout>
     </Shell.FlyoutHeader>
 
     <Shell.FlyoutFooter>
         <VerticalStackLayout Padding="0">
-            <Label Text="GLEANER" FontAttributes="Bold" FontSize="12" Margin="16,0,16,0" />
-            <BoxView HeightRequest="1" Color="Gray" Margin="12,0" />
-            <Label x:Name="GleanerRequestsButton" Text="Gleaner Requests" FontSize="15" Padding="16,10" BackgroundColor="Transparent"><Label.GestureRecognizers><TapGestureRecognizer Tapped="OnGleanerRequestsClicked" /><PointerGestureRecognizer PointerEntered="OnMenuPointerEntered" PointerExited="OnMenuPointerExited" /></Label.GestureRecognizers></Label>
+            <Label x:Name="ShowDonorCredentialsButton" Text="Show Food Donor Credentials" FontSize="15" Padding="16,10" IsVisible="False" BackgroundColor="Transparent"><Label.GestureRecognizers><TapGestureRecognizer Tapped="OnShowDonorCredentialsClicked" /><PointerGestureRecognizer PointerEntered="OnMenuPointerEntered" PointerExited="OnMenuPointerExited" /></Label.GestureRecognizers></Label>
+            <Label x:Name="GleanerHeading" Text="GLEANER" FontAttributes="Bold" FontSize="12" Margin="16,0,16,0" IsVisible="False" />
+            <BoxView x:Name="GleanerDivider" HeightRequest="1" Color="Gray" Margin="12,0" IsVisible="False" />
+            <Label x:Name="GleanerRequestsButton" Text="Gleaner Requests" FontSize="15" Padding="16,10" IsVisible="False" BackgroundColor="Transparent"><Label.GestureRecognizers><TapGestureRecognizer Tapped="OnGleanerRequestsClicked" /><PointerGestureRecognizer PointerEntered="OnMenuPointerEntered" PointerExited="OnMenuPointerExited" /></Label.GestureRecognizers></Label>
+            <Label x:Name="CrewsButton" Text="Crews" FontSize="15" Padding="16,10" IsVisible="False" BackgroundColor="Transparent"><Label.GestureRecognizers><TapGestureRecognizer Tapped="OnCrewsClicked" /><PointerGestureRecognizer PointerEntered="OnMenuPointerEntered" PointerExited="OnMenuPointerExited" /></Label.GestureRecognizers></Label>
             <Label x:Name="BecomeGleanerButton" Text="Become a Gleaner" FontSize="15" Padding="16,10" BackgroundColor="Transparent"><Label.GestureRecognizers><TapGestureRecognizer Tapped="OnBecomeGleanerClicked" /><PointerGestureRecognizer PointerEntered="OnMenuPointerEntered" PointerExited="OnMenuPointerExited" /></Label.GestureRecognizers></Label>
+            <Label x:Name="ShowGleanerCredentialsButton" Text="Show Gleaner Credentials" FontSize="15" Padding="16,10" IsVisible="False" BackgroundColor="Transparent"><Label.GestureRecognizers><TapGestureRecognizer Tapped="OnShowGleanerCredentialsClicked" /><PointerGestureRecognizer PointerEntered="OnMenuPointerEntered" PointerExited="OnMenuPointerExited" /></Label.GestureRecognizers></Label>
         </VerticalStackLayout>
     </Shell.FlyoutFooter>
 

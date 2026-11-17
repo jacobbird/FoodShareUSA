@@ -184,6 +184,32 @@ namespace FoodShareUSA.Api.Migrations
                     b.ToTable("DriverOffers");
                 });
 
+            modelBuilder.Entity("FoodShareUSA.Api.Models.GleanerCrew", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Members")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Crews");
+                });
+
             modelBuilder.Entity("FoodShareUSA.Api.Models.MenuCatalogItem", b =>
                 {
                     b.Property<Guid>("Id")

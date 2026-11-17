@@ -14,6 +14,10 @@
             <VerticalStackLayout Margin="25" Spacing="16">
                 <Label Text="{Binding Title}" Style="{StaticResource Headline}" />
                 <Border Padding="16" StrokeShape="RoundRectangle 8">
+                    <Label Text="{Binding GleanerStatusText}" FontAttributes="Bold" FontSize="18" TextColor="{Binding GleanerStatusColor}" />
+                </Border>
+
+                <Border Padding="16" StrokeShape="RoundRectangle 8">
                     <VerticalStackLayout Spacing="6">
                         <Label Text="Order details" FontAttributes="Bold" />
                         <Label Text="{Binding OrderGuid, StringFormat='Order ID: {0}'}" FontSize="12" />
@@ -66,7 +70,7 @@
                     </VerticalStackLayout>
                 </Border>
 
-                <Button Text="Back to food donors" Command="{Binding BackToDonorsCommand}" />
+                <Button Text="View requests" Command="{Binding BackToDonorsCommand}" />
             </VerticalStackLayout>
         </ScrollView>
     </Grid>

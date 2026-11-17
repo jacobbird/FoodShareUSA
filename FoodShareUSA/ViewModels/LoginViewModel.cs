@@ -79,10 +79,8 @@ public sealed class LoginViewModel : INotifyPropertyChanged
             }
 
             Message = "Login successful.";
-            var isGleaner = auth.Roles.Contains("Driver", StringComparer.OrdinalIgnoreCase)
-                && !auth.Roles.Contains("Restaurant", StringComparer.OrdinalIgnoreCase);
             (Shell.Current as AppShell)?.ApplyRoles(auth.Roles);
-            await Shell.Current.GoToAsync(isGleaner ? "//GleanerRequests" : "RestaurantList");
+            await Shell.Current.GoToAsync("//RestaurantList");
         }
         finally
         {

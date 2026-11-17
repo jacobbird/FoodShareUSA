@@ -39,14 +39,32 @@ public sealed class OrderRepository(AppDbContext dbContext) : IOrderRepository
 
     public async Task<IReadOnlyList<Order>> GetByRestaurantIdAsync(
         Guid restaurantId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        DateTimeOffset? from = null,
+        DateTimeOffset? to = null)
     {
         var entities = await dbContext.Orders
             .AsNoTracking()
-            .Where(order => dbContext.OrderItems.Any(item => item.OrderId == order.Id && item.RestaurantId == restaurantId))
+            .Where(order => order.UserId == restaurantId
+                || dbContext.OrderItems.Any(item => item.OrderId == order.Id && item.RestaurantId == restaurantId))
             .ToArrayAsync(cancellationToken);
 
-        entities = entities.OrderByDescending(order => order.CreatedAt).ToArray();
+        // Requests placed before orders were tied to accounts have no owner, so show those from the last day.
+        var accountIds = (await dbContext.Users.AsNoTracking().Select(user => user.Id).ToArrayAsync(cancellationToken)).ToHashSet();
+        // A date range looks up older requests; without one only the last day of unowned requests is included.
+        var rangeStart = from ?? DateTimeOffset.UtcNow.AddDays(-1);
+        var rangeEnd = to ?? DateTimeOffset.MaxValue;
+        if (from is not null || to is not null)
+        {
+            entities = entities.Where(order => order.CreatedAt >= rangeStart && order.CreatedAt < rangeEnd).ToArray();
+        }
+
+        var knownIds = entities.Select(order => order.Id).ToHashSet();
+        var recent = (await dbContext.Orders.AsNoTracking().ToArrayAsync(cancellationToken))
+            .Where(order => order.CreatedAt >= rangeStart && order.CreatedAt < rangeEnd
+                && !knownIds.Contains(order.Id)
+                && !accountIds.Contains(order.UserId.ToString()));
+        entities = entities.Concat(recent).OrderByDescending(order => order.CreatedAt).ToArray();
 
         var orders = new List<Order>(entities.Length);
         foreach (var entity in entities)
@@ -170,6 +188,32 @@ public sealed class OrderRepository(AppDbContext dbContext) : IOrderRepository
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return await GetByIdAsync(id, cancellationToken);
+    }
+
+    // Lets a gleaner claim a waiting request that has not been paid for or made ready yet.
+    public async Task<bool> TryClaimAsync(
+        Guid id,
+        DriverAssignment assignment,
+        CancellationToken cancellationToken = default)
+    {
+        var updated = await dbContext.Orders
+            .Where(order => order.Id == id
+                && order.DriverAssignment == null
+                && order.Status != OrderStatuses.Completed
+                && order.Status != OrderStatuses.Delivered)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(order => order.Status, OrderStatuses.AssignedToDriver),
+                cancellationToken);
+
+        if (updated != 1)
+        {
+            return false;
+        }
+
+        var order = await dbContext.Orders.SingleAsync(entity => entity.Id == id, cancellationToken);
+        order.DriverAssignment = assignment;
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
     public async Task<bool> TryAssignDriverAsync(

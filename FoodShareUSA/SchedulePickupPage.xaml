@@ -8,6 +8,11 @@
             <Label Text="Schedule a Pickup" Style="{StaticResource Headline}" />
             <Label Text="Choose how often you would like to arrange pickups." Style="{StaticResource SubHeadline}" />
 
+            <VerticalStackLayout x:Name="DonorStatusSection" Spacing="8" IsVisible="False">
+                <Label Text="Pickup status and gleaner crews" FontAttributes="Bold" FontSize="18" />
+                <VerticalStackLayout x:Name="DonorStatusList" Spacing="8" />
+            </VerticalStackLayout>
+
             <Border Padding="16">
                 <VerticalStackLayout Spacing="10">
                     <Label Text="Choose a sample donor" FontAttributes="Bold" />

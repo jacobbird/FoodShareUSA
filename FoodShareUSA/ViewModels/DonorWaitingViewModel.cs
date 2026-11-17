@@ -9,14 +9,17 @@ namespace FoodShareUSA.ViewModels;
 public sealed class DonorWaitingViewModel : INotifyPropertyChanged
 {
     private readonly IGleanerQueueService queueService;
+    private readonly ICrewService? crewService;
+    private IReadOnlyList<CrewDto> crews = [];
     private DonorWaitingSnapshot? snapshot;
     private GleanerQueueStatus? queueStatus;
     private string? queueMessage;
 
-    public DonorWaitingViewModel(IGleanerQueueService queueService)
+    public DonorWaitingViewModel(IGleanerQueueService queueService, ICrewService? crewService = null)
     {
         this.queueService = queueService;
-        BackToDonorsCommand = new Command(async () => await Shell.Current.GoToAsync("//RestaurantList"));
+        this.crewService = crewService;
+        BackToDonorsCommand = new Command(async () => await Shell.Current.GoToAsync("//DonorRequests"));
     }
 
     public string Title => "Donor Waiting";
@@ -68,18 +71,21 @@ public sealed class DonorWaitingViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool GleanerObtained => queueStatus is { IsWaiting: false };
+
+    public string GleanerStatusText => queueStatus is null
+        ? "Looking for a gleaner..."
+        : queueStatus.IsWaiting
+            ? $"No gleaner yet. {queueStatus.Crew} will pick up your order when it reaches the front of the line."
+            : $"Gleaner obtained: {queueStatus.Crew} has your order.";
+
+    public Color GleanerStatusColor => GleanerObtained ? Colors.Green : Colors.DarkOrange;
+
     public string OrderStatus => queueStatus?.OrderStatus ?? "Created";
 
-    public string CrewMembers => queueStatus is not null && SampleGleaners.TryGetValue(queueStatus.Crew, out var members)
-        ? string.Join(Environment.NewLine, members)
+    public string CrewMembers => queueStatus is not null
+        ? crews.FirstOrDefault(crew => crew.Name == queueStatus.Crew)?.MembersText ?? string.Empty
         : string.Empty;
-
-    private static readonly Dictionary<string, string[]> SampleGleaners = new()
-    {
-        ["Gleaner Crew A"] = ["Maria Lopez (Crew Lead)", "James Carter", "Aisha Khan"],
-        ["Gleaner Crew B"] = ["Daniel Kim (Crew Lead)", "Sofia Rossi", "Tyrone Brooks"],
-        ["Gleaner Crew C"] = ["Priya Patel (Crew Lead)", "Luis Hernandez", "Emma Johnson"]
-    };
 
     public void ApplySnapshot(DonorWaitingSnapshot value)
     {
@@ -99,6 +105,10 @@ public sealed class DonorWaitingViewModel : INotifyPropertyChanged
         try
         {
             queueStatus = await queueService.GetStatusAsync(snapshot.OrderId, cancellationToken);
+            if (crewService is not null)
+            {
+                crews = await crewService.GetCrewsAsync(cancellationToken);
+            }
             queueMessage = queueStatus is null ? "Your place in line could not be found." : null;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
@@ -107,8 +117,12 @@ public sealed class DonorWaitingViewModel : INotifyPropertyChanged
         }
 
         Raise(nameof(CrewName));
+        Raise(nameof(CrewMembers));
         Raise(nameof(PositionText));
         Raise(nameof(OrderStatus));
+        Raise(nameof(GleanerObtained));
+        Raise(nameof(GleanerStatusText));
+        Raise(nameof(GleanerStatusColor));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

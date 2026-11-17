@@ -65,7 +65,7 @@ public sealed class CheckoutViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    private async Task PlaceOrderAsync()
+    public async Task PlaceOrderAsync()
     {
         if (IsBusy || cartService.Items.Count == 0)
         {
@@ -128,7 +128,7 @@ public sealed class CheckoutViewModel : INotifyPropertyChanged
         {
             ErrorMessage = "Only food donor accounts can request a gleaner.";
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
+        catch (Exception ex)
         {
             ErrorMessage = $"The order could not be placed. {ex.Message}";
         }

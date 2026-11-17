@@ -7,22 +7,114 @@ using FoodShareUSA.Services;
 
 namespace FoodShareUSA.ViewModels;
 
+public sealed record DonorOrderRow(OrderWorkflowDto Order, decimal TotalWeight)
+{
+    public string OrderGuid => Order.Id.ToString("D");
+    public string Date => Order.CreatedAt.ToLocalTime().ToString("D");
+    public string Time => Order.CreatedAt.ToLocalTime().ToString("T");
+    public string WeightText => $"{TotalWeight:0.##} lbs";
+    public string Status => Order.Status;
+    public string PaymentStatus => Order.PaymentStatus;
+    public decimal TotalPrice => Order.TotalPrice;
+    public IReadOnlyList<OrderWorkflowItem> Items => Order.Items;
+    public string StatusLabel => Order.Status switch
+    {
+        "AssignedToDriver" => "Gleaner accepted",
+        "InTransit" => "Arrived",
+        "Delivered" => "Food handed off",
+        "Completed" => "Complete",
+        _ => "Waiting for a gleaner"
+    };
+
+    public string ProgressText => Order.Status switch
+    {
+        "AssignedToDriver" => "A gleaner accepted your request and is on the way.",
+        "InTransit" => "The gleaner has arrived and is picking up.",
+        "Delivered" => "The food has been handed off.",
+        "Completed" => "Pickup complete. Thank you for donating!",
+        _ => "Waiting for a gleaner to accept."
+    };
+
+    public string? NextStatus => Order.Status switch
+    {
+        "AssignedToDriver" => "InTransit",
+        "InTransit" => "Delivered",
+        "Delivered" => "Completed",
+        _ => null
+    };
+
+    public string NextActionText => Order.Status switch
+    {
+        "AssignedToDriver" => "Gleaner has arrived",
+        "InTransit" => "Food handed off",
+        "Delivered" => "Confirm pickup complete",
+        _ => string.Empty
+    };
+
+    public bool HasNextAction => NextStatus is not null;
+
+    public bool CanCheckIn => Order.Status == "AssignedToDriver";
+
+    public bool IsCheckedIn => Order.Status is "InTransit" or "Delivered" or "Completed";
+
+    public string GleanerText => Order.DriverAssignment is null
+        ? "Waiting for a gleaner"
+        : $"Gleaner assigned {Order.DriverAssignment.AssignedAt.ToLocalTime():g}";
+}
+
 public sealed class DonorStatusViewModel : INotifyPropertyChanged
 {
     private readonly IOrderWorkflowClient client;
+    private readonly IPickupScheduleService scheduleService;
     private bool isBusy;
+    private bool filterByDate;
+    private DateTime selectedDate = DateTime.Today;
     private string? message;
     private CancellationTokenSource? refreshCancellation;
 
-    public DonorStatusViewModel(IOrderWorkflowClient client)
+    public DonorStatusViewModel(IOrderWorkflowClient client, IPickupScheduleService scheduleService)
     {
         this.client = client;
+        this.scheduleService = scheduleService;
         RefreshCommand = new Command(async () => await LoadAsync());
+        AdvanceCommand = new Command<DonorOrderRow>(async row => await AdvanceAsync(row));
+        ArrivedCommand = new Command(async () => await AdvanceAsync(CurrentRequest is { CanCheckIn: true } row ? row : null));
+        SearchDateCommand = new Command(async () => { filterByDate = true; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FilterText))); await LoadAsync(); });
+        ShowRecentCommand = new Command(async () => { filterByDate = false; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FilterText))); await LoadAsync(); });
     }
 
-    public ObservableCollection<OrderWorkflowDto> Orders { get; } = [];
+    public ObservableCollection<DonorOrderRow> Orders { get; } = [];
 
     public ICommand RefreshCommand { get; }
+
+    public ICommand AdvanceCommand { get; }
+
+    public ICommand ArrivedCommand { get; }
+
+    // Request #1 is the most recent one that has not been completed.
+    public DonorOrderRow? CurrentRequest => Orders.Where(o => o.Status != "Completed").OrderByDescending(o => o.Order.CreatedAt).FirstOrDefault();
+
+    public bool HasCurrentRequest => CurrentRequest is not null;
+
+    public string CurrentTitle => CurrentRequest is { } row ? $"Request #1 - {row.OrderGuid[..8]}" : "No open requests";
+
+    public string CurrentProgress => CurrentRequest?.ProgressText ?? "You have no requests waiting.";
+
+    public string ArrivedText => CurrentRequest is { IsCheckedIn: true } row
+        ? $"Gleaners have arrived (request {row.OrderGuid[..8]})"
+        : string.Empty;
+
+    public bool IsCurrentArrived => CurrentRequest is { IsCheckedIn: true };
+
+    public bool CanMarkArrived => CurrentRequest is { CanCheckIn: true };
+
+    public ICommand SearchDateCommand { get; }
+
+    public ICommand ShowRecentCommand { get; }
+
+    public DateTime SelectedDate { get => selectedDate; set => SetProperty(ref selectedDate, value); }
+
+    public string FilterText => filterByDate ? $"Showing requests from {selectedDate:D}" : "Showing recent requests";
 
     public string? Message { get => message; private set => SetProperty(ref message, value); }
 
@@ -55,6 +147,26 @@ public sealed class DonorStatusViewModel : INotifyPropertyChanged
         }
     }
 
+    private async Task AdvanceAsync(DonorOrderRow? row)
+    {
+        if (row?.NextStatus is not { } next)
+        {
+            return;
+        }
+
+        try
+        {
+            await client.UpdateRestaurantOrderStatusAsync(row.Order.Id, next);
+            Message = null;
+        }
+        catch (HttpRequestException)
+        {
+            Message = "Could not update this pickup. Refresh and try again.";
+        }
+
+        await LoadAsync();
+    }
+
     private async Task LoadAsync(CancellationToken cancellationToken = default)
     {
         if (IsBusy)
@@ -65,14 +177,20 @@ public sealed class DonorStatusViewModel : INotifyPropertyChanged
         IsBusy = true;
         try
         {
-            var orders = await client.GetRestaurantQueueAsync(cancellationToken);
+            // The picked date covers that whole local day.
+            DateTimeOffset? from = filterByDate ? new DateTimeOffset(selectedDate.Date) : null;
+            var orders = await client.GetRestaurantQueueAsync(cancellationToken, from, from?.AddDays(1));
             Orders.Clear();
             foreach (var order in orders.OrderByDescending(o => o.CreatedAt))
             {
-                Orders.Add(order);
+                Orders.Add(new DonorOrderRow(order, await GetWeightAsync(order)));
             }
 
             Message = null;
+            foreach (var name in new[] { nameof(CurrentRequest), nameof(HasCurrentRequest), nameof(CurrentTitle), nameof(CurrentProgress), nameof(ArrivedText), nameof(IsCurrentArrived), nameof(CanMarkArrived) })
+            {
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
@@ -82,6 +200,27 @@ public sealed class DonorStatusViewModel : INotifyPropertyChanged
         {
             IsBusy = false;
         }
+    }
+
+    // Weights are stored with the donor's menu, not on the API order.
+    private async Task<decimal> GetWeightAsync(OrderWorkflowDto order)
+    {
+        var weights = new Dictionary<Guid, decimal>();
+        foreach (var donorId in order.Items.Select(item => item.RestaurantId).Distinct())
+        {
+            try
+            {
+                foreach (var menuItem in await scheduleService.GetMenuAsync(donorId))
+                {
+                    weights[menuItem.Id] = menuItem.Weight;
+                }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
+            {
+            }
+        }
+
+        return order.Items.Sum(item => (weights.TryGetValue(item.MenuItemId, out var weight) ? weight : 40m) * item.Quantity);
     }
 
     private void SetProperty<T>(ref T field, T value, [CallerMemberName] string? name = null)

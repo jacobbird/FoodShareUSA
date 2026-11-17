@@ -9,8 +9,25 @@ public sealed class HttpOrderWorkflowClient(HttpClient httpClient) : IOrderWorkf
         await httpClient.GetFromJsonAsync<DriverQueueDto>("api/orders/driver/queue", cancellationToken)
         ?? new DriverQueueDto([], []);
 
-    public async Task<IReadOnlyList<OrderWorkflowDto>> GetRestaurantQueueAsync(CancellationToken cancellationToken = default) =>
-        await httpClient.GetFromJsonAsync<OrderWorkflowDto[]>("api/orders/restaurant/queue", cancellationToken) ?? [];
+    public async Task<IReadOnlyList<OrderWorkflowDto>> GetRestaurantQueueAsync(
+        CancellationToken cancellationToken = default,
+        DateTimeOffset? from = null,
+        DateTimeOffset? to = null)
+    {
+        var url = from is null || to is null
+            ? "api/orders/restaurant/queue"
+            : $"api/orders/restaurant/queue?from={Uri.EscapeDataString(from.Value.ToString("o"))}&to={Uri.EscapeDataString(to.Value.ToString("o"))}";
+        return await httpClient.GetFromJsonAsync<OrderWorkflowDto[]>(url, cancellationToken) ?? [];
+    }
+
+    public async Task<IReadOnlyList<OrderWorkflowDto>> GetOpenRequestsAsync(CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<OrderWorkflowDto[]>("api/orders/driver/open", cancellationToken) ?? [];
+
+    public async Task AcceptRequestAsync(Guid orderId, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsync($"api/orders/{orderId:D}/gleaner-accept", null, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
 
     public async Task RespondToDriverOfferAsync(Guid orderId, bool accept, CancellationToken cancellationToken = default)
     {

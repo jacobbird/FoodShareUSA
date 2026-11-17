@@ -119,10 +119,12 @@ public sealed class AuthService(
             await roleManager.CreateAsync(new IdentityRole(normalized));
         }
 
-        if (!await userManager.IsInRoleAsync(user, normalized))
+        if (await userManager.IsInRoleAsync(user, normalized))
         {
-            await userManager.AddToRoleAsync(user, normalized);
+            return (false, "Credentials have already been issued for this role.");
         }
+
+        await userManager.AddToRoleAsync(user, normalized);
 
         if (normalized == "Restaurant")
         {

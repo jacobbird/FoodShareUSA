@@ -16,7 +16,7 @@ public partial class DonorWaitingPage : ContentPage, IQueryAttributable
         var services = IPlatformApplication.Current?.Services
             ?? throw new InvalidOperationException("The MAUI service provider is unavailable.");
 
-        viewModel = new DonorWaitingViewModel(services.GetRequiredService<IGleanerQueueService>());
+        viewModel = new DonorWaitingViewModel(services.GetRequiredService<IGleanerQueueService>(), services.GetRequiredService<ICrewService>());
         BindingContext = viewModel;
     }
 

@@ -16,8 +16,8 @@ public sealed class OrderService(IOrderRepository repository) : IOrderService
         CancellationToken cancellationToken = default) =>
         repository.GetByUserIdAsync(userId, cancellationToken);
 
-    public Task<IReadOnlyList<Order>> GetByRestaurantIdAsync(Guid restaurantId, CancellationToken cancellationToken = default) =>
-        repository.GetByRestaurantIdAsync(restaurantId, cancellationToken);
+    public Task<IReadOnlyList<Order>> GetByRestaurantIdAsync(Guid restaurantId, CancellationToken cancellationToken = default, DateTimeOffset? from = null, DateTimeOffset? to = null) =>
+        repository.GetByRestaurantIdAsync(restaurantId, cancellationToken, from, to);
 
     public Task<IReadOnlyList<Order>> GetByDriverIdAsync(Guid driverId, CancellationToken cancellationToken = default) =>
         repository.GetByDriverIdAsync(driverId, cancellationToken);
@@ -98,6 +98,38 @@ public sealed class OrderService(IOrderRepository repository) : IOrderService
         }
 
         return repository.UpdatePaymentStatusAsync(id, paymentStatus.Trim(), cancellationToken);
+    }
+
+    public async Task<Order?> ClaimWaitingOrderAsync(
+        Guid id,
+        Guid driverId,
+        CancellationToken cancellationToken = default)
+    {
+        if (driverId == Guid.Empty)
+        {
+            throw new OrderValidationException("Driver ID is required.");
+        }
+
+        var existing = await repository.GetByIdAsync(id, cancellationToken);
+        if (existing is null)
+        {
+            return null;
+        }
+
+        if (existing.DriverAssignment is not null)
+        {
+            return existing.DriverAssignment.DriverId == driverId
+                ? existing
+                : throw new OrderValidationException("Another gleaner has already accepted this request.");
+        }
+
+        var assignment = new DriverAssignment(id, driverId, DateTimeOffset.UtcNow);
+        if (!await repository.TryClaimAsync(id, assignment, cancellationToken))
+        {
+            throw new OrderValidationException("This request is no longer available.");
+        }
+
+        return await repository.GetByIdAsync(id, cancellationToken);
     }
 
     public async Task<Order?> AssignDriverAsync(

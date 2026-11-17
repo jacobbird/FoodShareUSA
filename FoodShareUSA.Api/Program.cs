@@ -242,7 +242,7 @@ app.MapGet("/api/orders/{id:guid}", async (Guid id, IOrderService orderService, 
     return order is null ? Results.NotFound() : Results.Ok(order);
 }).RequireAuthorization();
 
-app.MapGet("/api/orders/{id:guid}/gleaner-queue", async (Guid id, IOrderService orderService, CancellationToken cancellationToken) =>
+app.MapGet("/api/orders/{id:guid}/gleaner-queue", async (Guid id, IOrderService orderService, AppDbContext dbContext, CancellationToken cancellationToken) =>
 {
     var order = await orderService.GetByIdAsync(id, cancellationToken);
     if (order is null)
@@ -251,10 +251,78 @@ app.MapGet("/api/orders/{id:guid}/gleaner-queue", async (Guid id, IOrderService 
     }
 
     var waiting = await orderService.GetWaitingOrdersAsync(cancellationToken);
-    return Results.Ok(GleanerCrews.GetStatus(order, waiting));
+    var crews = await dbContext.Crews.AsNoTracking().ToArrayAsync(cancellationToken);
+    var crewNames = crews.OrderBy(crew => crew.CreatedAt).ThenBy(crew => crew.Id).Select(crew => crew.Name).ToArray();
+    return Results.Ok(GleanerCrews.GetStatus(order, waiting, crewNames));
 }).RequireAuthorization("CustomerPolicy");
-app.MapPost("/api/orders", async (CreateOrderRequest request, IOrderService orderService, AppDbContext dbContext, CancellationToken cancellationToken) =>
+
+app.MapGet("/api/crews", async (AppDbContext dbContext, CancellationToken cancellationToken) =>
 {
+    var crews = await dbContext.Crews.AsNoTracking().ToArrayAsync(cancellationToken);
+    return Results.Ok(crews.OrderBy(crew => crew.CreatedAt).ThenBy(crew => crew.Id).Select(CrewDto.From));
+}).RequireAuthorization();
+
+app.MapPost("/api/crews", async (CrewRequest request, HttpContext httpContext, AppDbContext dbContext, CancellationToken cancellationToken) =>
+{
+    var name = request.Name?.Trim();
+    if (string.IsNullOrWhiteSpace(name) || name.Length > 80)
+    {
+        return Results.BadRequest(new { error = "A crew name of up to 80 characters is required." });
+    }
+
+    var members = (request.Members ?? [])
+        .Select(member => member?.Trim() ?? string.Empty)
+        .Where(member => member.Length > 0)
+        .ToArray();
+
+    var existing = await dbContext.Crews.AsNoTracking().Select(crew => crew.Name).ToArrayAsync(cancellationToken);
+    if (existing.Any(other => string.Equals(other, name, StringComparison.OrdinalIgnoreCase)))
+    {
+        return Results.Conflict(new { error = "A crew with that name already exists." });
+    }
+
+    Guid.TryParse(httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var ownerId);
+    var crew = new GleanerCrew
+    {
+        Id = Guid.NewGuid(),
+        Name = name,
+        Members = string.Join('\n', members),
+        OwnerId = ownerId,
+        CreatedAt = DateTimeOffset.UtcNow
+    };
+    dbContext.Crews.Add(crew);
+    await dbContext.SaveChangesAsync(cancellationToken);
+    return Results.Ok(CrewDto.From(crew));
+}).RequireAuthorization("DriverPolicy");
+
+app.MapDelete("/api/crews/{id:guid}", async (Guid id, HttpContext httpContext, AppDbContext dbContext, CancellationToken cancellationToken) =>
+{
+    var crew = await dbContext.Crews.SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
+    if (crew is null)
+    {
+        return Results.NotFound();
+    }
+
+    var userId = httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    if (crew.OwnerId.ToString() != userId && !httpContext.User.IsInRole("Admin"))
+    {
+        return Results.Forbid();
+    }
+
+    dbContext.Crews.Remove(crew);
+    await dbContext.SaveChangesAsync(cancellationToken);
+    return Results.NoContent();
+}).RequireAuthorization("DriverPolicy");
+
+app.MapPost("/api/orders", async (CreateOrderRequest request, HttpContext httpContext, IOrderService orderService, AppDbContext dbContext, CancellationToken cancellationToken) =>
+{
+    // Food donors own the requests they place, so tie them to the signed-in account.
+    if (httpContext.User.IsInRole("Restaurant")
+        && Guid.TryParse(httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var accountId))
+    {
+        request = request with { UserId = accountId };
+    }
+
     if ((!request.CustomerId.HasValue && request.UserId == Guid.Empty)
         || request.Items is null
         || request.Items.Count == 0)
@@ -405,7 +473,42 @@ app.MapGet("/api/orders/driver/queue", async (
     return Results.Ok(new { offers, activeOrders });
 }).RequireAuthorization("DriverPolicy");
 
+app.MapGet("/api/orders/driver/open", async (IOrderService orderService, CancellationToken cancellationToken) =>
+    Results.Ok(await orderService.GetWaitingOrdersAsync(cancellationToken)))
+    .RequireAuthorization("DriverPolicy");
+
+app.MapPost("/api/orders/{id:guid}/gleaner-accept", async (
+    Guid id,
+    HttpContext httpContext,
+    IOrderService orderService,
+    IOrderEventsService eventsService,
+    CancellationToken cancellationToken) =>
+{
+    if (!Guid.TryParse(httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var driverId))
+    {
+        return Results.Unauthorized();
+    }
+
+    try
+    {
+        var order = await orderService.ClaimWaitingOrderAsync(id, driverId, cancellationToken);
+        if (order is null)
+        {
+            return Results.NotFound();
+        }
+
+        await eventsService.BroadcastOrderStatusAsync(order, cancellationToken);
+        return Results.Ok(order);
+    }
+    catch (OrderValidationException exception)
+    {
+        return Results.Conflict(new { error = exception.Message });
+    }
+}).RequireAuthorization("DriverPolicy");
+
 app.MapGet("/api/orders/restaurant/queue", async (
+    DateTimeOffset? from,
+    DateTimeOffset? to,
     HttpContext httpContext,
     IOrderService orderService,
     CancellationToken cancellationToken) =>
@@ -415,7 +518,7 @@ app.MapGet("/api/orders/restaurant/queue", async (
         return Results.Unauthorized();
     }
 
-    return Results.Ok(await orderService.GetByRestaurantIdAsync(restaurantId, cancellationToken));
+    return Results.Ok(await orderService.GetByRestaurantIdAsync(restaurantId, cancellationToken, from, to));
 }).RequireAuthorization("RestaurantPolicy");
 
 app.MapPost("/api/orders/{id:guid}/driver-response", async (

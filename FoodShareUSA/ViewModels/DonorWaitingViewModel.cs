@@ -9,16 +9,13 @@ namespace FoodShareUSA.ViewModels;
 public sealed class DonorWaitingViewModel : INotifyPropertyChanged
 {
     private readonly IGleanerQueueService queueService;
-    private readonly ICrewService? crewService;
-    private IReadOnlyList<CrewDto> crews = [];
     private DonorWaitingSnapshot? snapshot;
     private GleanerQueueStatus? queueStatus;
     private string? queueMessage;
 
-    public DonorWaitingViewModel(IGleanerQueueService queueService, ICrewService? crewService = null)
+    public DonorWaitingViewModel(IGleanerQueueService queueService)
     {
         this.queueService = queueService;
-        this.crewService = crewService;
         BackToDonorsCommand = new Command(async () => await Shell.Current.GoToAsync("//DonorRequests"));
     }
 
@@ -83,10 +80,6 @@ public sealed class DonorWaitingViewModel : INotifyPropertyChanged
 
     public string OrderStatus => queueStatus?.OrderStatus ?? "Created";
 
-    public string CrewMembers => queueStatus is not null
-        ? crews.FirstOrDefault(crew => crew.Name == queueStatus.Crew)?.MembersText ?? string.Empty
-        : string.Empty;
-
     public void ApplySnapshot(DonorWaitingSnapshot value)
     {
         snapshot = value;
@@ -105,10 +98,6 @@ public sealed class DonorWaitingViewModel : INotifyPropertyChanged
         try
         {
             queueStatus = await queueService.GetStatusAsync(snapshot.OrderId, cancellationToken);
-            if (crewService is not null)
-            {
-                crews = await crewService.GetCrewsAsync(cancellationToken);
-            }
             queueMessage = queueStatus is null ? "Your place in line could not be found." : null;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
@@ -117,7 +106,6 @@ public sealed class DonorWaitingViewModel : INotifyPropertyChanged
         }
 
         Raise(nameof(CrewName));
-        Raise(nameof(CrewMembers));
         Raise(nameof(PositionText));
         Raise(nameof(OrderStatus));
         Raise(nameof(GleanerObtained));

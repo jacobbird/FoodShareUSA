@@ -42,7 +42,6 @@
         ContentTemplate="{DataTemplate local:CartPage}"
         Route="Cart" />
 
-    <ShellContent Title="Crews" ContentTemplate="{DataTemplate local:CrewsPage}" Route="Crews" FlyoutItemIsVisible="False" />
     <ShellContent Title="Requests" ContentTemplate="{DataTemplate local:RequestsPage}" Route="DonorRequests" FlyoutItemIsVisible="False" />
 
     <MenuItem x:Name="BecomeDonorItem" Text="Become a Food Donor" Clicked="OnBecomeDonorClicked" />
@@ -97,7 +96,6 @@
             <Label x:Name="GleanerHeading" Text="GLEANER" FontAttributes="Bold" FontSize="12" Margin="16,0,16,0" IsVisible="False" />
             <BoxView x:Name="GleanerDivider" HeightRequest="1" Color="Gray" Margin="12,0" IsVisible="False" />
             <Label x:Name="GleanerRequestsButton" Text="Gleaner Requests" FontSize="15" Padding="16,10" IsVisible="False" BackgroundColor="Transparent"><Label.GestureRecognizers><TapGestureRecognizer Tapped="OnGleanerRequestsClicked" /><PointerGestureRecognizer PointerEntered="OnMenuPointerEntered" PointerExited="OnMenuPointerExited" /></Label.GestureRecognizers></Label>
-            <Label x:Name="CrewsButton" Text="Crews" FontSize="15" Padding="16,10" IsVisible="False" BackgroundColor="Transparent"><Label.GestureRecognizers><TapGestureRecognizer Tapped="OnCrewsClicked" /><PointerGestureRecognizer PointerEntered="OnMenuPointerEntered" PointerExited="OnMenuPointerExited" /></Label.GestureRecognizers></Label>
             <Label x:Name="BecomeGleanerButton" Text="Become a Gleaner" FontSize="15" Padding="16,10" BackgroundColor="Transparent"><Label.GestureRecognizers><TapGestureRecognizer Tapped="OnBecomeGleanerClicked" /><PointerGestureRecognizer PointerEntered="OnMenuPointerEntered" PointerExited="OnMenuPointerExited" /></Label.GestureRecognizers></Label>
             <Label x:Name="ShowGleanerCredentialsButton" Text="Show Gleaner Credentials" FontSize="15" Padding="16,10" IsVisible="False" BackgroundColor="Transparent"><Label.GestureRecognizers><TapGestureRecognizer Tapped="OnShowGleanerCredentialsClicked" /><PointerGestureRecognizer PointerEntered="OnMenuPointerEntered" PointerExited="OnMenuPointerExited" /></Label.GestureRecognizers></Label>
         </VerticalStackLayout>

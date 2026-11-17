@@ -14,8 +14,8 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
     private const string StartDateKey = "FoodShareUSA.PickupStartDate";
     private const string DeliveryTimeKey = "FoodShareUSA.PickupDeliveryTime";
     private readonly IPickupScheduleService pickupScheduleService;
+    private readonly IPickupScheduleApi? scheduleApi;
     private string selectedFrequency;
-    private string selectedWeekday;
     private string restaurantName;
     private string restaurantAddress;
     private Restaurant? selectedRestaurant;
@@ -24,14 +24,27 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
     private string? message;
 
     public SchedulePickupViewModel(
-        IPickupScheduleService pickupScheduleService)
+        IPickupScheduleService pickupScheduleService,
+        IPickupScheduleApi? scheduleApi = null)
     {
         this.pickupScheduleService = pickupScheduleService;
+        this.scheduleApi = scheduleApi;
+        DeleteScheduleCommand = new Command<ScheduleEntryDto>(async entry => await DeleteScheduleAsync(entry));
         Frequencies = ["Daily", "Weekly"];
-        Weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        var savedDays = Preferences.Get(WeekdayKey, DateTime.Today.DayOfWeek.ToString())
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        DayOptions = [.. new[] { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" }
+            .Select(day => new PickupDayOption(day, savedDays.Contains(day)))];
+        SelectAllDaysCommand = new Command(() =>
+        {
+            var selectAll = DayOptions.Any(day => !day.IsSelected);
+            foreach (var day in DayOptions)
+            {
+                day.IsSelected = selectAll;
+            }
+        });
         BrowseRestaurantsCommand = new Command(async () => await BrowseRestaurantsAsync());
         selectedFrequency = Preferences.Get(FrequencyKey, "Daily");
-        selectedWeekday = Preferences.Get(WeekdayKey, DateTime.Today.DayOfWeek.ToString());
         restaurantName = string.Empty;
         restaurantAddress = string.Empty;
         startDate = DateTime.TryParse(Preferences.Get(StartDateKey, string.Empty), out var savedDate)
@@ -45,7 +58,9 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
 
     public string[] Frequencies { get; }
 
-    public string[] Weekdays { get; }
+    public PickupDayOption[] DayOptions { get; }
+
+    public ICommand SelectAllDaysCommand { get; }
 
     public ObservableCollection<Restaurant> Restaurants { get; } = [];
 
@@ -86,6 +101,7 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
             if (SetProperty(ref selectedFrequency, value ?? "Daily"))
             {
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsWeekly)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsDaily)));
             }
         }
     }
@@ -96,11 +112,8 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
         set => SetProperty(ref deliveryTime, value);
     }
 
-    public string SelectedWeekday
-    {
-        get => selectedWeekday;
-        set => SetProperty(ref selectedWeekday, value ?? DateTime.Today.DayOfWeek.ToString());
-    }
+    // Selected days are kept in week order, for example "Monday,Wednesday".
+    public string SelectedWeekday => string.Join(",", DayOptions.Where(day => day.IsSelected).Select(day => day.Name));
 
     public DateTime StartDate
     {
@@ -110,6 +123,8 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
 
     public bool IsWeekly => SelectedFrequency == "Weekly";
 
+    public bool IsDaily => !IsWeekly;
+
     public string? Message
     {
         get => message;
@@ -117,6 +132,10 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
     }
 
     public ICommand ContinueCommand { get; }
+
+    public ObservableCollection<ScheduleEntryDto> Schedules { get; } = [];
+
+    public ICommand DeleteScheduleCommand { get; }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -132,27 +151,63 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
         SelectedRestaurant = null;
     }
 
-    private async Task ContinueAsync()
+    public async Task LoadSchedulesAsync()
     {
-        if (SelectedRestaurant is null)
+        if (scheduleApi is null)
         {
-            Message = "Choose a donor from the sample list first.";
             return;
         }
 
+        try
+        {
+            var schedules = await scheduleApi.GetMineAsync();
+            Schedules.Clear();
+            foreach (var schedule in schedules.OrderByDescending(entry => entry.CreatedAt))
+            {
+                Schedules.Add(schedule);
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            // Not signed in or offline: the list stays empty.
+        }
+    }
+
+    private async Task DeleteScheduleAsync(ScheduleEntryDto? entry)
+    {
+        if (entry is null || scheduleApi is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await scheduleApi.DeleteAsync(entry.Id);
+            Message = "Schedule deleted.";
+        }
+        catch (HttpRequestException)
+        {
+            Message = "The schedule could not be deleted.";
+        }
+
+        await LoadSchedulesAsync();
+    }
+
+    private async Task ContinueAsync()
+    {
         if (IsWeekly && string.IsNullOrWhiteSpace(SelectedWeekday))
         {
-            Message = "Choose a day for your weekly pickup.";
+            Message = "Choose at least one day for your weekly pickup.";
             return;
         }
 
         if (string.IsNullOrWhiteSpace(RestaurantName) || string.IsNullOrWhiteSpace(RestaurantAddress))
         {
-            Message = "Enter the donor name and address.";
+            Message = "Choose a donor from the sample list or type the donor name and address.";
             return;
         }
 
-        var restaurant = SelectedRestaurant with
+        var restaurant = (SelectedRestaurant ?? new Restaurant(Guid.NewGuid(), string.Empty, string.Empty, string.Empty, string.Empty)) with
         {
             Name = RestaurantName.Trim(),
             Address = RestaurantAddress.Trim()
@@ -160,7 +215,7 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
         var schedule = new PickupSchedule(
             Guid.NewGuid(),
             SelectedFrequency,
-            SelectedWeekday,
+            IsWeekly ? SelectedWeekday : "Every day",
             StartDate,
             DeliveryTime,
             restaurant);
@@ -176,18 +231,38 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
         }
 
         Preferences.Set(FrequencyKey, SelectedFrequency);
-        Preferences.Set(WeekdayKey, SelectedWeekday);
+        if (IsWeekly)
+        {
+            Preferences.Set(WeekdayKey, SelectedWeekday);
+        }
         Preferences.Set(StartDateKey, StartDate.ToString("O"));
         Preferences.Set(DeliveryTimeKey, DeliveryTime.ToString("c"));
-        Message = $"{SelectedFrequency} pickup saved{(IsWeekly ? $" for {SelectedWeekday}s" : string.Empty)}.";
-        await NavigateToRestaurantAsync();
+        var savedText = IsWeekly
+            ? $"Weekly pickup saved for {string.Join(", ", DayOptions.Where(day => day.IsSelected).Select(day => day.Name + "s"))}."
+            : "Daily pickup saved for every day of the week.";
+        if (scheduleApi is not null)
+        {
+            try
+            {
+                await scheduleApi.CreateAsync(
+                    schedule,
+                    IsWeekly ? DayOptions.Where(day => day.IsSelected).Select(day => day.Name).ToArray() : []);
+                await LoadSchedulesAsync();
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                savedText += " Sign in to share it with gleaners.";
+            }
+        }
+
+        Message = savedText;
     }
 
     private async Task BrowseRestaurantsAsync()
     {
         if (SelectedRestaurant is null)
         {
-            Message = "Choose a donor from the sample list first.";
+            Message = "Choose a donor from the sample list to browse it.";
             return;
         }
 

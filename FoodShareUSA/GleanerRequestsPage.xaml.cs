@@ -28,95 +28,81 @@ public partial class GleanerRequestsPage : ContentPage
         isDriver = roles is null || roles.Contains("Driver", StringComparer.OrdinalIgnoreCase);
         var isDonor = roles is not null && roles.Contains("Restaurant", StringComparer.OrdinalIgnoreCase);
         DriverSection.IsVisible = isDriver;
-        GleanerCrewSection.IsVisible = isDriver;
-        DonorCrewSection.IsVisible = isDonor;
+        WeeklyScheduleSection.IsVisible = isDriver || isDonor;
+        WeeklyScheduleTitle.Text = isDonor && !isDriver ? "Your weekly schedule" : "Weekly schedule of donor pickups";
+        if (isDriver || isDonor)
+        {
+            await ShowWeeklyScheduleAsync(isDriver);
+        }
 
         if (isDriver)
         {
-            await ShowCrewRosterAsync();
             await viewModel.StartAsync();
-        }
-
-        if (isDonor)
-        {
-            await ShowDonorCrewsAsync();
         }
     }
 
-    private static View CrewCard(string title, string detail, string members) => new Border
+    // Gleaners see every donor's schedule; donors see their own and can delete them.
+    private async Task ShowWeeklyScheduleAsync(bool allSchedules)
     {
-        Padding = 12,
-        StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 8 },
-        BackgroundColor = Color.FromArgb("#F2FFFFFF"),
-        Content = new VerticalStackLayout
-        {
-            Spacing = 4,
-            Children =
-            {
-                new Label { Text = title, FontAttributes = FontAttributes.Bold },
-                new Label { Text = detail },
-                new Label { Text = members }
-            }
-        }
-    };
-
-    // Gleaners see every crew and who is on it.
-    private async Task ShowCrewRosterAsync()
-    {
-        GleanerCrewList.Children.Clear();
+        WeeklyScheduleList.Children.Clear();
+        IReadOnlyList<Models.ScheduleEntryDto> schedules = [];
         try
         {
-            var crews = await IPlatformApplication.Current!.Services.GetRequiredService<ICrewService>().GetCrewsAsync();
-            foreach (var crew in crews.OrderByDescending(c => c.CreatedAt))
-            {
-                GleanerCrewList.Children.Add(CrewCard(crew.Name, "Crew members", crew.MembersText));
-            }
+            var api = IPlatformApplication.Current!.Services.GetRequiredService<IPickupScheduleApi>();
+            schedules = allSchedules ? await api.GetWeeklyAsync() : await api.GetMineAsync();
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
+            WeeklyScheduleList.Children.Add(new Label { Text = "Could not load the weekly schedule.", TextColor = Color.FromArgb("#B3261E") });
+            return;
         }
 
-        if (GleanerCrewList.Children.Count == 0)
+        for (var offset = 0; offset < 7; offset++)
         {
-            GleanerCrewList.Children.Add(new Label { Text = "No crews yet. Create one on the Crews page." });
-        }
-    }
-
-    // Donors see the crew and place in line for each of their orders.
-    private async Task ShowDonorCrewsAsync()
-    {
-        DonorCrewList.Children.Clear();
-        try
-        {
-            var services = IPlatformApplication.Current?.Services
-                ?? throw new InvalidOperationException("The MAUI service provider is unavailable.");
-            var orders = await services.GetRequiredService<IOrderWorkflowClient>().GetRestaurantQueueAsync();
-            var queue = services.GetRequiredService<IGleanerQueueService>();
-            var crews = await services.GetRequiredService<ICrewService>().GetCrewsAsync();
-            foreach (var order in orders.OrderByDescending(o => o.CreatedAt))
+            var date = DateTime.Today.AddDays(offset);
+            var card = new VerticalStackLayout { Spacing = 4 };
+            card.Children.Add(new Label
             {
-                var status = await queue.GetStatusAsync(order.Id);
-                if (status is null)
+                Text = offset == 0 ? $"{date.DayOfWeek} (today)" : date.DayOfWeek.ToString(),
+                FontAttributes = FontAttributes.Bold
+            });
+
+            var entries = schedules.Where(entry => entry.OccursOn(date)).OrderBy(entry => entry.DeliveryTime).ToList();
+            if (entries.Count == 0)
+            {
+                card.Children.Add(new Label { Text = "No pickups scheduled." });
+            }
+
+            foreach (var entry in entries)
+            {
+                card.Children.Add(new Label { Text = $"{entry.TimeText} - {entry.RestaurantName}, {entry.RestaurantAddress}" });
+                if (!allSchedules)
                 {
-                    continue;
+                    var delete = new Button { Text = "Delete schedule", BackgroundColor = Color.FromArgb("#B3261E") };
+                    delete.Clicked += async (_, _) =>
+                    {
+                        try
+                        {
+                            await IPlatformApplication.Current!.Services.GetRequiredService<IPickupScheduleApi>().DeleteAsync(entry.Id);
+                        }
+                        catch (HttpRequestException)
+                        {
+                            await DisplayAlert("Could not delete", "Try again.", "OK");
+                        }
+
+                        await ShowWeeklyScheduleAsync(allSchedules);
+                    };
+                    card.Children.Add(delete);
                 }
-
-                var members = crews.FirstOrDefault(crew => crew.Name == status.Crew)?.MembersText ?? string.Empty;
-
-                var position = status.IsWaiting
-                    ? $"#{status.Position} in line of {status.CrewQueueLength}"
-                    : "Left the waiting line";
-                DonorCrewList.Children.Add(CrewCard($"{status.Crew} - order {order.Id.ToString("D")[..8]}", position, members));
             }
 
-            if (DonorCrewList.Children.Count == 0)
+            WeeklyScheduleList.Children.Add(new Border
             {
-                DonorCrewList.Children.Add(new Label { Text = "No gleaner crews assigned yet." });
-            }
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
-        {
-            DonorCrewList.Children.Add(new Label { Text = "Could not load your gleaner crews.", TextColor = Color.FromArgb("#B3261E") });
+                Padding = 12,
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 8 },
+                BackgroundColor = Color.FromArgb("#F2FFFFFF"),
+                Content = card
+            });
         }
     }
 

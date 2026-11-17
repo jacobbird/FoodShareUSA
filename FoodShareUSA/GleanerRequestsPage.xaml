@@ -12,13 +12,9 @@
         <ScrollView>
             <VerticalStackLayout Padding="16" Spacing="12">
                 <Label Text="Gleaner Requests" Style="{StaticResource Headline}" />
-                <VerticalStackLayout x:Name="DonorCrewSection" Spacing="8" IsVisible="False">
-                    <Label Text="Your gleaner crews" FontAttributes="Bold" FontSize="18" />
-                    <VerticalStackLayout x:Name="DonorCrewList" Spacing="8" />
-                </VerticalStackLayout>
-                <VerticalStackLayout x:Name="GleanerCrewSection" Spacing="8" IsVisible="False">
-                    <Label Text="Gleaner crews" FontAttributes="Bold" FontSize="18" />
-                    <VerticalStackLayout x:Name="GleanerCrewList" Spacing="8" />
+                <VerticalStackLayout x:Name="WeeklyScheduleSection" Spacing="8" IsVisible="False">
+                    <Label x:Name="WeeklyScheduleTitle" Text="Weekly schedule" FontAttributes="Bold" FontSize="18" />
+                    <VerticalStackLayout x:Name="WeeklyScheduleList" Spacing="8" />
                 </VerticalStackLayout>
                 <VerticalStackLayout x:Name="DriverSection" Spacing="12">
                 <Label Text="Check in so donors' pickup requests can be sent to you." />

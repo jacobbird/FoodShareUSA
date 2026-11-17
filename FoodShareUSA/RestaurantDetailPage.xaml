@@ -57,8 +57,12 @@
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="models:MenuCategorySection">
                     <Border Margin="5,5,5,0" Padding="0" StrokeThickness="0" StrokeShape="RoundRectangle 8"><VerticalStackLayout Padding="16,0,16,0" Spacing="10">
-                        <Label Padding="8,2" Margin="3" TextColor="Black" Text="{Binding Name}" Style="{StaticResource SubHeadline}" FontAttributes="Bold" />
-                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Items}" Spacing="6">
+                        <Label Padding="8,10" Margin="3" TextColor="Black" Text="{Binding Header}" Style="{StaticResource SubHeadline}" FontAttributes="Bold">
+                            <Label.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding ToggleCommand}" />
+                            </Label.GestureRecognizers>
+                        </Label>
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Items}" IsVisible="{Binding IsExpanded}" Spacing="6">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="models:MenuItem">
                                     <Grid Padding="12,6" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4">

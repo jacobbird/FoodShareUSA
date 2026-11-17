@@ -295,6 +295,80 @@ app.MapPost("/api/crews", async (CrewRequest request, HttpContext httpContext, A
     return Results.Ok(CrewDto.From(crew));
 }).RequireAuthorization("DriverPolicy");
 
+app.MapPost("/api/schedules", async (ScheduleRequest request, HttpContext httpContext, AppDbContext dbContext, CancellationToken cancellationToken) =>
+{
+    var name = request.RestaurantName?.Trim();
+    var address = request.RestaurantAddress?.Trim();
+    if (string.IsNullOrWhiteSpace(name) || name.Length > 200 || string.IsNullOrWhiteSpace(address) || address.Length > 300)
+    {
+        return Results.BadRequest(new { error = "A donor name and address are required." });
+    }
+
+    var weekly = string.Equals(request.Frequency, "Weekly", StringComparison.OrdinalIgnoreCase);
+    var days = weekly
+        ? ScheduleDto.WeekDays.Where(day => (request.Days ?? []).Contains(day, StringComparer.OrdinalIgnoreCase)).ToArray()
+        : ScheduleDto.WeekDays;
+    if (days.Length == 0)
+    {
+        return Results.BadRequest(new { error = "Choose at least one day of the week." });
+    }
+
+    if (request.DeliveryTime < TimeSpan.Zero || request.DeliveryTime >= TimeSpan.FromDays(1))
+    {
+        return Results.BadRequest(new { error = "The delivery time must be within a single day." });
+    }
+
+    Guid.TryParse(httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var ownerId);
+    var record = new PickupScheduleRecord
+    {
+        Id = Guid.NewGuid(),
+        OwnerId = ownerId,
+        RestaurantId = request.RestaurantId,
+        RestaurantName = name,
+        RestaurantAddress = address,
+        Frequency = weekly ? "Weekly" : "Daily",
+        Days = string.Join(',', days),
+        StartDate = request.StartDate.Date,
+        DeliveryTime = request.DeliveryTime,
+        CreatedAt = DateTimeOffset.UtcNow
+    };
+    dbContext.PickupSchedules.Add(record);
+    await dbContext.SaveChangesAsync(cancellationToken);
+    return Results.Ok(ScheduleDto.From(record));
+}).RequireAuthorization();
+
+app.MapGet("/api/schedules/mine", async (HttpContext httpContext, AppDbContext dbContext, CancellationToken cancellationToken) =>
+{
+    Guid.TryParse(httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var ownerId);
+    var records = await dbContext.PickupSchedules.AsNoTracking().Where(record => record.OwnerId == ownerId).ToArrayAsync(cancellationToken);
+    return Results.Ok(records.OrderByDescending(record => record.CreatedAt).Select(ScheduleDto.From));
+}).RequireAuthorization();
+
+app.MapGet("/api/schedules/weekly", async (AppDbContext dbContext, CancellationToken cancellationToken) =>
+{
+    var records = await dbContext.PickupSchedules.AsNoTracking().ToArrayAsync(cancellationToken);
+    return Results.Ok(records.OrderBy(record => record.DeliveryTime).ThenByDescending(record => record.CreatedAt).Select(ScheduleDto.From));
+}).RequireAuthorization("DriverPolicy");
+
+app.MapDelete("/api/schedules/{id:guid}", async (Guid id, HttpContext httpContext, AppDbContext dbContext, CancellationToken cancellationToken) =>
+{
+    var record = await dbContext.PickupSchedules.SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
+    if (record is null)
+    {
+        return Results.NotFound();
+    }
+
+    var userId = httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    if (record.OwnerId.ToString() != userId && !httpContext.User.IsInRole("Admin"))
+    {
+        return Results.Forbid();
+    }
+
+    dbContext.PickupSchedules.Remove(record);
+    await dbContext.SaveChangesAsync(cancellationToken);
+    return Results.NoContent();
+}).RequireAuthorization();
+
 app.MapDelete("/api/crews/{id:guid}", async (Guid id, HttpContext httpContext, AppDbContext dbContext, CancellationToken cancellationToken) =>
 {
     var crew = await dbContext.Crews.SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);

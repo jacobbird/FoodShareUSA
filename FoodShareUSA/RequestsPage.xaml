@@ -12,16 +12,6 @@
         <ScrollView>
             <VerticalStackLayout Padding="16" Spacing="12">
                 <Label Text="Requests" Style="{StaticResource Headline}" />
-                <Border Padding="12" StrokeShape="RoundRectangle 8" BackgroundColor="#F2FFFFFF">
-                    <VerticalStackLayout Spacing="6">
-                        <Label Text="{Binding CurrentTitle}" FontAttributes="Bold" FontSize="18" />
-                        <Label Text="{Binding CurrentProgress}" />
-                        <Button Text="Gleaners have arrived" FontSize="18" IsVisible="{Binding CanMarkArrived}"
-                                Command="{Binding ArrivedCommand}" />
-                        <Label Text="{Binding ArrivedText}" FontAttributes="Bold" TextColor="Green" IsVisible="{Binding IsCurrentArrived}" />
-                    </VerticalStackLayout>
-                </Border>
-
                 <Label Text="Look up requests by date" FontAttributes="Bold" />
                 <DatePicker Date="{Binding SelectedDate, Mode=TwoWay}" />
                 <HorizontalStackLayout Spacing="8">

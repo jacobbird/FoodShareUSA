@@ -28,6 +28,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<GleanerCrew> Crews => Set<GleanerCrew>();
 
+    public DbSet<PickupScheduleRecord> PickupSchedules => Set<PickupScheduleRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -84,6 +86,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         restaurant.Property(entity => entity.Description).IsRequired();
         restaurant.Property(entity => entity.Address).IsRequired();
         restaurant.Property(entity => entity.Availability).IsRequired();
+
+        var schedule = modelBuilder.Entity<PickupScheduleRecord>();
+        schedule.HasKey(entity => entity.Id);
+        schedule.Property(entity => entity.RestaurantName).IsRequired().HasMaxLength(200);
+        schedule.Property(entity => entity.RestaurantAddress).IsRequired().HasMaxLength(300);
+        schedule.Property(entity => entity.Frequency).IsRequired().HasMaxLength(20);
+        schedule.Property(entity => entity.Days).IsRequired();
+        schedule.HasIndex(entity => entity.OwnerId);
 
         var crew = modelBuilder.Entity<GleanerCrew>();
         crew.HasKey(entity => entity.Id);

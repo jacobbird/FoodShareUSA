@@ -29,9 +29,6 @@
 
                 <Border Padding="16" StrokeShape="RoundRectangle 8">
                     <VerticalStackLayout Spacing="6">
-                        <Label Text="Gleaner crew" FontAttributes="Bold" />
-                        <Label Text="{Binding CrewName}" Style="{StaticResource SubHeadline}" />
-                        <Label Text="{Binding CrewMembers}" />
                         <Label Text="{Binding PositionText}" FontAttributes="Bold" TextColor="Green" />
                         <Label Text="{Binding OrderStatus, StringFormat='Status: {0}'}" />
                     </VerticalStackLayout>

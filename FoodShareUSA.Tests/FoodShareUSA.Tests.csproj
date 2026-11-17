@@ -23,6 +23,7 @@
 	<Compile Include="..\FoodShareUSA\Models\Address.cs" Link="Models\Address.cs" />
 	<Compile Include="..\FoodShareUSA\Models\Order.cs" Link="Models\Order.cs" />
 	<Compile Include="..\FoodShareUSA\Models\OrderItem.cs" Link="Models\OrderItem.cs" />
+	<Compile Include="..\FoodShareUSA\Models\ScheduleEntryDto.cs" Link="Models\ScheduleEntryDto.cs" />
   </ItemGroup>
 
 </Project>

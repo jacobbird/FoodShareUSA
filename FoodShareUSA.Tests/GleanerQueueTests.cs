@@ -2,15 +2,14 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using FoodShareUSA.Api.Models;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace FoodShareUSA.Tests;
 
-public sealed class GleanerQueueTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class GleanerQueueTests : IClassFixture<TestApplicationFactory>
 {
     private readonly HttpClient client;
 
-    public GleanerQueueTests(WebApplicationFactory<Program> factory)
+    public GleanerQueueTests(TestApplicationFactory factory)
     {
         client = factory.CreateClient();
     }

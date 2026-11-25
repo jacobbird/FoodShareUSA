@@ -2,15 +2,14 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using FoodShareUSA.Api.Models;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace FoodShareUSA.Tests;
 
-public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ApiOrdersIntegrationTests : IClassFixture<TestApplicationFactory>
 {
     private readonly HttpClient client;
 
-    public ApiOrdersIntegrationTests(WebApplicationFactory<Program> factory)
+    public ApiOrdersIntegrationTests(TestApplicationFactory factory)
     {
         client = factory.CreateClient();
     }

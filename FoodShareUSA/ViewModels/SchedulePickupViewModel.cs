@@ -13,8 +13,8 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
     private const string WeekdayKey = "FoodShareUSA.PickupWeekday";
     private const string StartDateKey = "FoodShareUSA.PickupStartDate";
     private const string DeliveryTimeKey = "FoodShareUSA.PickupDeliveryTime";
-    private readonly IPickupScheduleService pickupScheduleService;
-    private readonly IPickupScheduleApi? scheduleApi;
+    private readonly IRestaurantService restaurantService;
+    private readonly IPickupScheduleApi scheduleApi;
     private string selectedFrequency;
     private string restaurantName;
     private string restaurantAddress;
@@ -24,10 +24,10 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
     private string? message;
 
     public SchedulePickupViewModel(
-        IPickupScheduleService pickupScheduleService,
-        IPickupScheduleApi? scheduleApi = null)
+        IRestaurantService restaurantService,
+        IPickupScheduleApi scheduleApi)
     {
-        this.pickupScheduleService = pickupScheduleService;
+        this.restaurantService = restaurantService;
         this.scheduleApi = scheduleApi;
         DeleteScheduleCommand = new Command<ScheduleEntryDto>(async entry => await DeleteScheduleAsync(entry));
         Frequencies = ["Daily", "Weekly"];
@@ -141,23 +141,26 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
 
     public async Task LoadRestaurantsAsync(CancellationToken cancellationToken = default)
     {
-        var restaurants = await pickupScheduleService.GetRestaurantsAsync(cancellationToken);
-        Restaurants.Clear();
-        foreach (var restaurant in restaurants)
+        try
         {
-            Restaurants.Add(restaurant);
-        }
+            var restaurants = await restaurantService.GetRestaurantsAsync(cancellationToken);
+            Restaurants.Clear();
+            foreach (var restaurant in restaurants)
+            {
+                Restaurants.Add(restaurant);
+            }
 
-        SelectedRestaurant = null;
+            SelectedRestaurant = null;
+            Message = null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            Message = "Donors could not be loaded. Check your connection and try again.";
+        }
     }
 
     public async Task LoadSchedulesAsync()
     {
-        if (scheduleApi is null)
-        {
-            return;
-        }
-
         try
         {
             var schedules = await scheduleApi.GetMineAsync();
@@ -169,13 +172,13 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            // Not signed in or offline: the list stays empty.
+            Message = "Your schedules could not be loaded. Sign in and try again.";
         }
     }
 
     private async Task DeleteScheduleAsync(ScheduleEntryDto? entry)
     {
-        if (entry is null || scheduleApi is null)
+        if (entry is null)
         {
             return;
         }
@@ -185,7 +188,7 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
             await scheduleApi.DeleteAsync(entry.Id);
             Message = "Schedule deleted.";
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
             Message = "The schedule could not be deleted.";
         }
@@ -203,7 +206,7 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
 
         if (string.IsNullOrWhiteSpace(RestaurantName) || string.IsNullOrWhiteSpace(RestaurantAddress))
         {
-            Message = "Choose a donor from the sample list or type the donor name and address.";
+            Message = "Choose a donor or enter the donor name and address.";
             return;
         }
 
@@ -222,11 +225,13 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
 
         try
         {
-            await pickupScheduleService.SaveAsync(schedule);
+            await scheduleApi.CreateAsync(
+                schedule,
+                IsWeekly ? DayOptions.Where(day => day.IsSelected).Select(day => day.Name).ToArray() : []);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            Message = "The pickup could not be saved to local storage. Please try again.";
+            Message = "The pickup could not be saved. Sign in and try again.";
             return;
         }
 
@@ -237,32 +242,17 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
         }
         Preferences.Set(StartDateKey, StartDate.ToString("O"));
         Preferences.Set(DeliveryTimeKey, DeliveryTime.ToString("c"));
-        var savedText = IsWeekly
+        await LoadSchedulesAsync();
+        Message = IsWeekly
             ? $"Weekly pickup saved for {string.Join(", ", DayOptions.Where(day => day.IsSelected).Select(day => day.Name + "s"))}."
             : "Daily pickup saved for every day of the week.";
-        if (scheduleApi is not null)
-        {
-            try
-            {
-                await scheduleApi.CreateAsync(
-                    schedule,
-                    IsWeekly ? DayOptions.Where(day => day.IsSelected).Select(day => day.Name).ToArray() : []);
-                await LoadSchedulesAsync();
-            }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-            {
-                savedText += " Sign in to share it with gleaners.";
-            }
-        }
-
-        Message = savedText;
     }
 
     private async Task BrowseRestaurantsAsync()
     {
         if (SelectedRestaurant is null)
         {
-            Message = "Choose a donor from the sample list to browse it.";
+            Message = "Choose a donor to browse it.";
             return;
         }
 

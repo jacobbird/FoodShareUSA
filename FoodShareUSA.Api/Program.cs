@@ -10,13 +10,50 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
-var signingKey = builder.Configuration["Auth:SigningKey"] ?? "FoodShareUSA-Dev-Only-Replace-With-Strong-Key-12345";
+var signingKey = builder.Configuration["Auth:SigningKey"];
+if (string.IsNullOrWhiteSpace(signingKey) && builder.Environment.IsDevelopment())
+{
+    signingKey = "FoodShareUSA-Dev-Only-Replace-With-Strong-Key-12345";
+}
+
+if (string.IsNullOrWhiteSpace(signingKey) || Encoding.UTF8.GetByteCount(signingKey) < 32)
+{
+    throw new InvalidOperationException("Auth:SigningKey must be configured with at least 32 bytes before the API can start.");
+}
+
+builder.Configuration["Auth:SigningKey"] = signingKey;
 var issuer = builder.Configuration["Auth:Issuer"] ?? "FoodShareUSA.Api";
 var audience = builder.Configuration["Auth:Audience"] ?? "FoodShareUSA.Client";
+var databaseProvider = builder.Configuration["Database:Provider"]
+    ?? (builder.Environment.IsDevelopment() ? "Sqlite" : "PostgreSql");
+var connectionString = builder.Configuration.GetConnectionString("Orders");
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("Orders")
-        ?? "Data Source=foodshareusa.db"));
+{
+    if (string.Equals(databaseProvider, "Sqlite", StringComparison.OrdinalIgnoreCase))
+    {
+        if (!builder.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException("ConnectionStrings:Orders is required when SQLite is selected outside Development.");
+        }
+
+        options.UseSqlite(connectionString ?? "Data Source=foodshareusa.db");
+    }
+    else if (string.Equals(databaseProvider, "PostgreSql", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(databaseProvider, "Supabase", StringComparison.OrdinalIgnoreCase))
+    {
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException("ConnectionStrings:Orders must contain the Supabase PostgreSQL connection string.");
+        }
+
+        options.UseNpgsql(connectionString);
+    }
+    else
+    {
+        throw new InvalidOperationException("Database:Provider must be either Sqlite or PostgreSql.");
+    }
+});
 
 builder.Services
     .AddIdentityCore<ApplicationUser>(options =>
@@ -69,7 +106,9 @@ builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddScoped<IDriverMatchingService, DriverMatchingService>();
 builder.Services.AddScoped<IOrderEventsService, OrderEventsService>();
 builder.Services.AddScoped<IPaymentService, PaymentService>();
+builder.Services.AddHttpClient<ISupabaseAuthClient, SupabaseAuthClient>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<RestaurantCatalogService>();
 builder.Services.AddHostedService<DriverMatchingWorker>();
@@ -78,7 +117,15 @@ var app = builder.Build();
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    await dbContext.Database.MigrateAsync();
+    if (string.Equals(databaseProvider, "Sqlite", StringComparison.OrdinalIgnoreCase))
+    {
+        await dbContext.Database.MigrateAsync();
+    }
+    else
+    {
+        await dbContext.Database.EnsureCreatedAsync();
+    }
+
     if (app.Environment.IsDevelopment() && builder.Configuration.GetValue("DemoData:Enabled", true))
     {
         await DemoDataSeeder.SeedAsync(scope.ServiceProvider);
@@ -86,6 +133,10 @@ await using (var scope = app.Services.CreateAsyncScope())
 }
 
 app.MapGet("/", () => Results.Ok(new { service = "FoodShareUSA API" }));
+app.MapGet("/health/ready", async (AppDbContext dbContext, CancellationToken cancellationToken) =>
+    await dbContext.Database.CanConnectAsync(cancellationToken)
+        ? Results.Ok(new { status = "ready" })
+        : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
 
 app.MapGet("/restaurants", async (RestaurantCatalogService catalog, CancellationToken cancellationToken) =>
     Results.Ok(await catalog.GetRestaurantsAsync(cancellationToken)));
@@ -120,6 +171,22 @@ app.MapPost("/api/auth/login", async (LoginRequest request, IAuthService authSer
     return auth is null ? Results.Unauthorized() : Results.Ok(auth);
 });
 
+app.MapPost("/api/auth/supabase", async (
+    SupabaseAuthExchangeRequest request,
+    IAuthService authService,
+    CancellationToken cancellationToken) =>
+{
+    try
+    {
+        var auth = await authService.LoginWithSupabaseAsync(request, cancellationToken);
+        return auth is null ? Results.Unauthorized() : Results.Ok(auth);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.Problem(ex.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+});
+
 app.MapPost("/api/auth/refresh", async (RefreshRequest request, IAuthService authService, CancellationToken cancellationToken) =>
 {
     var auth = await authService.RefreshAsync(request.RefreshToken, cancellationToken);
@@ -150,15 +217,39 @@ app.MapPost("/api/auth/roles", async (AddRoleRequest request, HttpContext httpCo
     return result.Succeeded ? Results.Ok(new { message = "Role added." }) : Results.BadRequest(new { errors = new[] { result.Error } });
 }).RequireAuthorization();
 
-// No email sender is configured, so the reset code is only returned to the caller in Development.
-app.MapPost("/api/auth/forgot-password", async (ForgotPasswordRequest request, IAuthService authService, IWebHostEnvironment environment) =>
+app.MapPost("/api/auth/forgot-password", async (
+    ForgotPasswordRequest request,
+    IAuthService authService,
+    IEmailSender emailSender,
+    IWebHostEnvironment environment,
+    CancellationToken cancellationToken) =>
 {
-    var code = string.IsNullOrWhiteSpace(request.Email) ? null : await authService.CreatePasswordResetCodeAsync(request.Email.Trim());
-    return Results.Ok(new
+    if (string.IsNullOrWhiteSpace(request.Email))
     {
-        message = "If that email is registered, a reset code has been created.",
-        resetCode = environment.IsDevelopment() ? code : null
-    });
+        return Results.BadRequest(new { error = "Email is required." });
+    }
+
+    if (!environment.IsDevelopment() && !emailSender.IsConfigured)
+    {
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+
+    var code = await authService.CreatePasswordResetCodeAsync(request.Email.Trim());
+    if (environment.IsDevelopment())
+    {
+        return Results.Ok(new
+        {
+            message = "If that email is registered, a reset code has been created.",
+            resetCode = code
+        });
+    }
+
+    if (code is not null)
+    {
+        await emailSender.SendPasswordResetCodeAsync(request.Email.Trim(), code, cancellationToken);
+    }
+
+    return Results.Ok(new { message = "If that email is registered, a reset code has been sent." });
 });
 
 app.MapPost("/api/auth/reset-password", async (ResetPasswordRequest request, IAuthService authService) =>
@@ -390,12 +481,12 @@ app.MapDelete("/api/crews/{id:guid}", async (Guid id, HttpContext httpContext, A
 
 app.MapPost("/api/orders", async (CreateOrderRequest request, HttpContext httpContext, IOrderService orderService, AppDbContext dbContext, CancellationToken cancellationToken) =>
 {
-    // Food donors own the requests they place, so tie them to the signed-in account.
-    if (httpContext.User.IsInRole("Restaurant")
-        && Guid.TryParse(httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var accountId))
+    if (!Guid.TryParse(httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var accountId))
     {
-        request = request with { UserId = accountId };
+        return Results.Unauthorized();
     }
+
+    request = request with { UserId = accountId };
 
     if ((!request.CustomerId.HasValue && request.UserId == Guid.Empty)
         || request.Items is null

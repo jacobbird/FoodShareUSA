@@ -10,16 +10,14 @@ public sealed class CheckoutViewModel : INotifyPropertyChanged
 {
     private readonly ICartService cartService;
     private readonly IOrderService orderService;
-    private readonly IPickupScheduleService pickupScheduleService;
     private bool isBusy;
     private string? errorMessage;
     private string? confirmationMessage;
 
-    public CheckoutViewModel(ICartService cartService, IOrderService orderService, IPickupScheduleService pickupScheduleService)
+    public CheckoutViewModel(ICartService cartService, IOrderService orderService)
     {
         this.cartService = cartService;
         this.orderService = orderService;
-        this.pickupScheduleService = pickupScheduleService;
         PlaceOrderCommand = new Command(async () => await PlaceOrderAsync(), () => !IsBusy && cartService.Items.Count > 0);
         cartService.Changed += (_, _) =>
         {
@@ -78,7 +76,6 @@ public sealed class CheckoutViewModel : INotifyPropertyChanged
 
         try
         {
-            var userId = GetUserId();
             var items = cartService.Items
                 .Select(item => new OrderItem(
                     Guid.NewGuid(),
@@ -93,7 +90,7 @@ public sealed class CheckoutViewModel : INotifyPropertyChanged
 
             var order = new Order(
                 Guid.NewGuid(),
-                userId,
+                Guid.Empty,
                 items,
                 "Created",
                 DateTimeOffset.UtcNow,
@@ -105,7 +102,7 @@ public sealed class CheckoutViewModel : INotifyPropertyChanged
             var itemCount = cartService.ItemCount;
 
             var createdOrder = await orderService.CreateOrderAsync(order);
-            var donor = await TryGetDonorAsync(cartItems);
+            var donor = (Restaurant?)null;
             cartService.Clear();
             ConfirmationMessage = $"Order {createdOrder.Id} was placed and added to the gleaner queue.";
 
@@ -137,37 +134,6 @@ public sealed class CheckoutViewModel : INotifyPropertyChanged
             IsBusy = false;
             ((Command)PlaceOrderCommand).ChangeCanExecute();
         }
-    }
-
-    private async Task<Restaurant?> TryGetDonorAsync(IReadOnlyList<CartItem> cartItems)
-    {
-        var donorId = cartItems.FirstOrDefault()?.RestaurantId;
-        if (donorId is null)
-        {
-            return null;
-        }
-
-        try
-        {
-            return await pickupScheduleService.GetRestaurantAsync(donorId.Value);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
-        {
-            return null;
-        }
-    }
-
-    private static Guid GetUserId()
-    {
-        var storedId = Preferences.Get("FoodShareUSA.UserId", string.Empty);
-        if (Guid.TryParse(storedId, out var userId))
-        {
-            return userId;
-        }
-
-        userId = Guid.NewGuid();
-        Preferences.Set("FoodShareUSA.UserId", userId.ToString());
-        return userId;
     }
 
     private bool SetProperty<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)

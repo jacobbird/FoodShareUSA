@@ -13,7 +13,11 @@ public sealed record MenuItem(
 {
     private int cartQuantity;
 
+    public string? CategoryImage => MenuCategorySection.GetCategoryImage(Category);
+
     public bool IsBananaBox => string.Equals(Name, "Banana Box", StringComparison.OrdinalIgnoreCase);
+
+    public bool IsGardenSalad => string.Equals(Name, "Garden Salad", StringComparison.OrdinalIgnoreCase);
 
     public bool IsProduce => string.Equals(Category, "Produce", StringComparison.OrdinalIgnoreCase);
 
@@ -36,9 +40,19 @@ public sealed record MenuItem(
 
     public bool UsesProduceDairyFormatting => IsProduce || IsDairy;
 
-    public bool ShowQuantityControls => !IsBananaBox && (IsBakery || UsesProduceDairyFormatting);
+    public bool ShowQuantityControls => IsBananaBox || IsBakery || UsesProduceDairyFormatting;
 
-    public bool ShowAddToCartButton => UsesProduceDairyFormatting || !ShowQuantityControls;
+    public bool ShowAddToCartButton => !IsBananaBox && (UsesProduceDairyFormatting || !ShowQuantityControls);
+
+    public string QuantityUnitLabel => IsBananaBox ? "Boxes" : "Quantity";
+
+    public decimal UnitWeight => IsBananaBox ? 40m : Weight;
+
+    public string DisplayName => IsBananaBox
+        ? $"x{CartQuantity} Banana Box | Weight Each: 40 lbs"
+        : Name;
+
+    public bool ShowWeightSummary => !IsBananaBox;
 
     public int CartQuantity
     {
@@ -52,17 +66,23 @@ public sealed record MenuItem(
 
             cartQuantity = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CartQuantity)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisplayName)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanDecreaseQuantity)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CartQuantityLabel)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(WeightSummary)));
         }
     }
 
-    public decimal TotalWeight => Weight * CartQuantity;
+    public bool CanDecreaseQuantity => CartQuantity > 0;
 
-    public string WeightSummary => $"Weight each: {Weight:0.##} lbs | Selected total: {TotalWeight:0.##} lbs";
+    public decimal TotalWeight => UnitWeight * CartQuantity;
+
+    public string WeightSummary => IsBananaBox
+        ? $"x{CartQuantity} banana box | 40lbs per banana box"
+        : $"Weight each: {UnitWeight:0.##} lbs | Selected total: {TotalWeight:0.##} lbs";
 
     public string CartQuantityLabel => IsBananaBox
-        ? $"Banana Boxes: {CartQuantity}"
+        ? $"Boxes: {CartQuantity}"
         : $"Quantity: {CartQuantity}";
 
     public event PropertyChangedEventHandler? PropertyChanged;

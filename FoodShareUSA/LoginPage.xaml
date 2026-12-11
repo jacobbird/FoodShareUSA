@@ -41,6 +41,22 @@
                         AutomationId="Password" />
                 </Border>
 
+                <Label Text="OR CONTINUE WITH" HorizontalTextAlignment="Center" TextColor="Gray" FontSize="12" />
+                <Button
+                    Text="Continue with Google"
+                    BackgroundColor="White"
+                    TextColor="#202124"
+                    BorderColor="#DADCE0"
+                    BorderWidth="1"
+                    Command="{Binding GoogleSignInCommand}"
+                    AutomationId="GoogleSignIn" />
+                <Button
+                    Text="Continue with Apple"
+                    BackgroundColor="Black"
+                    TextColor="White"
+                    Command="{Binding AppleSignInCommand}"
+                    AutomationId="AppleSignIn" />
+
                 <Button
                     Text="Log in"
                     HorizontalOptions="Fill"
@@ -54,7 +70,16 @@
                     Text="Register"
                     HorizontalOptions="Fill"
                     Command="{Binding NavigateToRegisterCommand}" />
-                <Label Text="{Binding Message}" TextColor="#1D7A38" />
+                <Label Text="{Binding Message}">
+                    <Label.Triggers>
+                        <DataTrigger TargetType="Label" Binding="{Binding IsError}" Value="True">
+                            <Setter Property="TextColor" Value="#B3261E" />
+                        </DataTrigger>
+                        <DataTrigger TargetType="Label" Binding="{Binding IsError}" Value="False">
+                            <Setter Property="TextColor" Value="#1D7A38" />
+                        </DataTrigger>
+                    </Label.Triggers>
+                </Label>
 
             </VerticalStackLayout>
         </ScrollView>

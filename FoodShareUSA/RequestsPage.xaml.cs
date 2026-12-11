@@ -14,7 +14,7 @@ public partial class RequestsPage : ContentPage
         var services = IPlatformApplication.Current?.Services
             ?? throw new InvalidOperationException("The MAUI service provider is unavailable.");
 
-        viewModel = new DonorStatusViewModel(services.GetRequiredService<IOrderWorkflowClient>(), services.GetRequiredService<IPickupScheduleService>());
+        viewModel = new DonorStatusViewModel(services.GetRequiredService<IOrderWorkflowClient>(), services.GetRequiredService<IRestaurantService>());
         BindingContext = viewModel;
     }
 

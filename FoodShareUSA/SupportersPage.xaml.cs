@@ -1,4 +1,6 @@
+using System.Net.Mail;
 using System.Windows.Input;
+using Microsoft.Maui.ApplicationModel.Communication;
 
 namespace FoodShareUSA;
 
@@ -21,6 +23,54 @@ public partial class SupportersPage : ContentPage
 
     public ICommand OpenCommand { get; }
 
+    private async void OnSendEmailClicked(object? sender, EventArgs e)
+    {
+        var address = ContactEmailEntry.Text?.Trim() ?? string.Empty;
+        var message = ContactMessageEditor.Text?.Trim() ?? string.Empty;
+
+        if (!MailAddress.TryCreate(address, out _))
+        {
+            ShowEmailStatus("Enter a valid email address.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            ShowEmailStatus("Enter a message before continuing.");
+            return;
+        }
+
+        if (!Email.Default.IsComposeSupported)
+        {
+            ShowEmailStatus("Email is not available on this device.");
+            return;
+        }
+
+        try
+        {
+            await Email.Default.ComposeAsync(new EmailMessage
+            {
+                Subject = "Message for FoodShareUSA",
+                Body = $"From: {address}{Environment.NewLine}{Environment.NewLine}{message}"
+            });
+            ShowEmailStatus("Your email draft is ready. Send it from your email app.");
+        }
+        catch (FeatureNotSupportedException)
+        {
+            ShowEmailStatus("Email is not available on this device.");
+        }
+        catch (OperationCanceledException)
+        {
+            ShowEmailStatus("Email draft creation was cancelled.");
+        }
+    }
+
+    private void ShowEmailStatus(string message)
+    {
+        EmailStatusLabel.Text = message;
+        EmailStatusLabel.IsVisible = true;
+    }
+
     // The supporters are spread across the page, one group before each article.
     public IReadOnlyList<Supporter> GroupA => Supporters.Take(7).ToList();
 
@@ -28,7 +78,7 @@ public partial class SupportersPage : ContentPage
 
     public IReadOnlyList<Supporter> GroupC => Supporters.Skip(14).ToList();
 
-    public IReadOnlyList<Supporter> Supporters { get; } =
+    public Supporter[] Supporters { get; } =
     [
         new("Feeding America", "supporter_feeding_america.png", "https://www.feedingamerica.org"),
         new("World Central Kitchen", "supporter_world_central_kitchen.png", "https://wck.org"),

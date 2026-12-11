@@ -53,6 +53,22 @@
                         SelectedItem="{Binding AccountType}" />
                 </Border>
 
+                <Label Text="OR CONTINUE WITH" HorizontalTextAlignment="Center" TextColor="Gray" FontSize="12" />
+                <Button
+                    Text="Continue with Google"
+                    BackgroundColor="White"
+                    TextColor="#202124"
+                    BorderColor="#DADCE0"
+                    BorderWidth="1"
+                    Command="{Binding GoogleSignInCommand}"
+                    AutomationId="GoogleSignIn" />
+                <Button
+                    Text="Continue with Apple"
+                    BackgroundColor="Black"
+                    TextColor="White"
+                    Command="{Binding AppleSignInCommand}"
+                    AutomationId="AppleSignIn" />
+
                 <Button
                     Text="Register"
                     Command="{Binding RegisterCommand}" />

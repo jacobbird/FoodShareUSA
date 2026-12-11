@@ -10,13 +10,13 @@
     <Grid RowDefinitions="Auto,*">
         <Image Grid.RowSpan="2" Source="produce.jpg" Aspect="AspectFill" Opacity="0.22" InputTransparent="True" />
 
-        <VerticalStackLayout Padding="16,12,16,4" Spacing="2">
+        <VerticalStackLayout Padding="16" Spacing="2">
             <Label Text="Food Donations Supporters" Style="{StaticResource Headline}" />
             <Label Text="Tap an organization to visit its website." />
         </VerticalStackLayout>
 
         <ScrollView Grid.Row="1">
-            <VerticalStackLayout Padding="8,0,8,24" Spacing="12">
+            <VerticalStackLayout Padding="16,16,16,24" Spacing="12">
             <FlexLayout BindableLayout.ItemsSource="{Binding GroupA}" Wrap="Wrap" JustifyContent="Center" Margin="0,4">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="local:Supporter">
@@ -90,6 +90,16 @@
                     <Label Text="Providing meals also creates opportunities for engagement. Food distribution programs frequently serve as points of contact where homeless individuals can connect with social workers, healthcare providers, and support services. These interactions may lead to assistance with housing, employment, or other critical resources." TextColor="Black" />
                     <Label Text="Beyond helping individuals, feeding the homeless benefits society as a whole. Communities that support vulnerable populations tend to be more inclusive and resilient. Acts of kindness encourage civic participation and inspire others to contribute to positive social change." TextColor="Black" />
                     <Label Text="Ultimately, feeding the homeless is about recognizing the inherent worth of every person. While addressing homelessness requires comprehensive solutions, ensuring that no one goes hungry is a fundamental and meaningful place to start." TextColor="Black" />
+                </VerticalStackLayout>
+            </Border>
+            <Border Padding="16" BackgroundColor="#F2FFFFFF">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="High Quality Advertizing" FontSize="20" FontAttributes="Bold" TextColor="Black" SemanticProperties.HeadingLevel="Level2" />
+                    <Label Text="Have a question or want to get in touch? Send us an email." TextColor="Black" />
+                    <Entry x:Name="ContactEmailEntry" Placeholder="Your email address" Keyboard="Email" AutomationId="SupportContactEmail" />
+                    <Editor x:Name="ContactMessageEditor" Placeholder="Your message" AutoSize="TextChanges" MinimumHeightRequest="100" AutomationId="SupportContactMessage" />
+                    <Button Text="Write email" Clicked="OnSendEmailClicked" AutomationId="SupportSendEmail" />
+                    <Label x:Name="EmailStatusLabel" IsVisible="False" FontSize="13" TextColor="Black" />
                 </VerticalStackLayout>
             </Border>
             </VerticalStackLayout>

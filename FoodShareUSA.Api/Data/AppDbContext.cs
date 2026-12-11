@@ -33,6 +33,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        if (Database.IsNpgsql())
+        {
+            modelBuilder.HasDefaultSchema("foodshareusa");
+        }
 
         var order = modelBuilder.Entity<Order>();
         order.HasKey(entity => entity.Id);
@@ -105,6 +109,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         menuItem.Property(entity => entity.Name).IsRequired();
         menuItem.Property(entity => entity.Description).IsRequired();
         menuItem.Property(entity => entity.Price).HasPrecision(18, 2).IsRequired();
+        menuItem.Property(entity => entity.Weight).HasPrecision(18, 2).IsRequired();
+        menuItem.Property(entity => entity.Category).IsRequired();
         menuItem.HasIndex(entity => entity.RestaurantId);
 
         var payment = modelBuilder.Entity<PaymentRecord>();

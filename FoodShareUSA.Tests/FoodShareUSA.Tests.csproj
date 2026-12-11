@@ -23,6 +23,9 @@
 	<Compile Include="..\FoodShareUSA\Models\Address.cs" Link="Models\Address.cs" />
 	<Compile Include="..\FoodShareUSA\Models\Order.cs" Link="Models\Order.cs" />
 	<Compile Include="..\FoodShareUSA\Models\OrderItem.cs" Link="Models\OrderItem.cs" />
+	<Compile Include="..\FoodShareUSA\Models\MenuCategorySection.cs" Link="Models\MenuCategorySection.cs" />
+	<Compile Include="..\FoodShareUSA\Models\MenuItem.cs" Link="Models\MenuItem.cs" />
+	<Compile Include="..\FoodShareUSA\Models\CartItem.cs" Link="Models\CartItem.cs" />
 	<Compile Include="..\FoodShareUSA\Models\ScheduleEntryDto.cs" Link="Models\ScheduleEntryDto.cs" />
   </ItemGroup>
 

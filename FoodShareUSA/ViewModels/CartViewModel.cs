@@ -108,7 +108,7 @@ public sealed class CartViewModel : INotifyPropertyChanged
         await checkout.PlaceOrderAsync();
         if (!string.IsNullOrEmpty(checkout.ErrorMessage))
         {
-            await Shell.Current.DisplayAlert("Get a Gleaner", checkout.ErrorMessage, "OK");
+            await Shell.Current.DisplayAlertAsync("Get a Gleaner", checkout.ErrorMessage, "OK");
         }
     }
 

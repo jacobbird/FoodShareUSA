@@ -8,6 +8,8 @@ public interface IAuthService
 
     Task<AuthResponse?> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default);
 
+    Task<AuthResponse?> LoginWithSupabaseAsync(SupabaseAuthExchangeRequest request, CancellationToken cancellationToken = default);
+
     Task<AuthResponse?> RefreshAsync(string refreshToken, CancellationToken cancellationToken = default);
 
     Task<bool> LogoutAsync(string refreshToken, CancellationToken cancellationToken = default);

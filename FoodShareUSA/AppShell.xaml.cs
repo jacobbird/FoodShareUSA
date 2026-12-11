@@ -15,6 +15,7 @@ namespace FoodShareUSA
             Routing.RegisterRoute("GleanerCredentials", typeof(GleanerCredentialsPage));
             Routing.RegisterRoute("DonorCredentials", typeof(DonorCredentialsPage));
             Navigated += (_, _) => UpdateMenuHighlight();
+            Loaded += async (_, _) => await RestoreSessionAsync();
             Loaded += (_, _) => UpdateMenuHighlight();
         }
 
@@ -48,6 +49,52 @@ namespace FoodShareUSA
         {
             FlyoutIsPresented = false;
             await GoToAsync("//Login");
+        }
+
+        private async Task RestoreSessionAsync()
+        {
+            var services = Handler?.MauiContext?.Services;
+            if (services is null)
+            {
+                return;
+            }
+
+            try
+            {
+                var auth = await services.GetRequiredService<Services.IAuthClientService>().RefreshAsync();
+                if (auth is null)
+                {
+                    return;
+                }
+
+                ApplyRoles(auth.Roles);
+                await GoToAsync("//Home");
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
+            {
+                await DisplayAlertAsync("Connection unavailable", ex.Message, "OK");
+            }
+        }
+
+        private async void OnSignOutClicked(object? sender, EventArgs e)
+        {
+            FlyoutIsPresented = false;
+            try
+            {
+                var auth = Handler?.MauiContext?.Services.GetRequiredService<Services.IAuthClientService>()
+                    ?? throw new InvalidOperationException("The auth service is unavailable.");
+                await auth.LogoutAsync();
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                await DisplayAlertAsync("Signed out on this device", "The server could not revoke the session. Sign in again when your connection is restored.", "OK");
+            }
+            finally
+            {
+                currentRoles = null;
+                ApplyMenu(signedIn: false, hasDriver: false, hasDonor: false);
+                await GoToAsync("//Supporters");
+            }
         }
 
         // Opens the device's own map app (or the browser on Windows) with a food bank search around the user.
@@ -117,7 +164,7 @@ namespace FoodShareUSA
 
             if (currentRoles.Contains(role, StringComparer.OrdinalIgnoreCase))
             {
-                await DisplayAlert("Already issued", "Credentials can only be issued once for this role.", "OK");
+                await DisplayAlertAsync("Already issued", "Credentials can only be issued once for this role.", "OK");
                 return;
             }
 
@@ -128,7 +175,7 @@ namespace FoodShareUSA
                 var updated = await auth.AddRoleAsync(role);
                 if (updated is null)
                 {
-                    await DisplayAlert("Sign in again", "Please log in again to finish adding this role.", "OK");
+                    await DisplayAlertAsync("Sign in again", "Please log in again to finish adding this role.", "OK");
                     return;
                 }
 
@@ -137,7 +184,7 @@ namespace FoodShareUSA
             }
             catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException)
             {
-                await DisplayAlert("Could not add role", ex.Message, "OK");
+                await DisplayAlertAsync("Could not add role", ex.Message, "OK");
             }
         }
 
@@ -166,6 +213,7 @@ namespace FoodShareUSA
             RequestsButton.IsVisible = hasDonor;
             ShowDonorCredentialsButton.IsVisible = hasDonor;
             ShowGleanerCredentialsButton.IsVisible = hasDriver;
+            SignOutButton.IsVisible = signedIn;
             SchedulePickupTab.FlyoutItemIsVisible = signedIn && !isGleaner;
             FoodDonorsTab.FlyoutItemIsVisible = signedIn && !isGleaner;
             CartTab.FlyoutItemIsVisible = signedIn && !isGleaner;

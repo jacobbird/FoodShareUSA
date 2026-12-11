@@ -87,7 +87,7 @@ public partial class GleanerRequestsPage : ContentPage
                         }
                         catch (HttpRequestException)
                         {
-                            await DisplayAlert("Could not delete", "Try again.", "OK");
+                            await DisplayAlertAsync("Could not delete", "Try again.", "OK");
                         }
 
                         await ShowWeeklyScheduleAsync(allSchedules);

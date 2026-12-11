@@ -42,7 +42,6 @@ namespace FoodShareUSA
             }).AddHttpMessageHandler<AuthTokenHandler>();
 
             builder.Services.AddSingleton<ICartService, CartService>();
-            builder.Services.AddSingleton<IPickupScheduleService, SqlitePickupScheduleService>();
             builder.Services.AddSingleton<IDeviceLocationService, DeviceLocationService>();
             builder.Services.AddSingleton<ITokenStore, SecureTokenStore>();
             builder.Services.AddTransient<AuthTokenHandler>();
@@ -66,17 +65,36 @@ namespace FoodShareUSA
 
         private static Uri GetApiBaseAddress(IConfiguration configuration)
         {
-            // Android reaches the dev API through "adb reverse tcp:62378 tcp:62378", so localhost works on both.
-            var baseUrl = OperatingSystem.IsWindows() || OperatingSystem.IsAndroid()
-                ? "http://localhost:62378/"
-                : configuration["ApiSettings:BaseUrl"] ?? "http://localhost:62378/";
+#if DEBUG
+            var baseUrl = configuration["ApiSettings:BaseUrl"];
+            if (string.IsNullOrWhiteSpace(baseUrl))
+            {
+                baseUrl = OperatingSystem.IsAndroid()
+                    ? "http://10.0.2.2:62378/"
+                    : "http://localhost:62378/";
+            }
+#else
+            var baseUrl = configuration["ApiSettings:BaseUrl"];
+            if (string.IsNullOrWhiteSpace(baseUrl))
+            {
+                throw new InvalidOperationException("Set ApiSettings:BaseUrl to the deployed HTTPS API URL before building a Release app.");
+            }
+#endif
 
             if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri))
             {
-                throw new InvalidOperationException("ApiSettings:BaseUrl must be a valid absolute URI.");
+                throw new InvalidOperationException("ApiSettings:BaseUrl must be an absolute URI.");
             }
+#if !DEBUG
+            if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("ApiSettings:BaseUrl must use HTTPS in Release.");
+            }
+#endif
 
-            return uri;
+            return uri.AbsoluteUri.EndsWith("/", StringComparison.Ordinal)
+                ? uri
+                : new Uri(uri.AbsoluteUri + "/", UriKind.Absolute);
         }
     }
 }

@@ -15,7 +15,7 @@ public partial class RestaurantListPage : ContentPage, IQueryAttributable
         var services = IPlatformApplication.Current?.Services
             ?? throw new InvalidOperationException("The MAUI service provider is unavailable.");
 
-        BindingContext = new RestaurantListViewModel(services.GetRequiredService<IPickupScheduleService>());
+        BindingContext = new RestaurantListViewModel(services.GetRequiredService<IRestaurantService>());
     }
 
     protected override async void OnAppearing()

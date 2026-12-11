@@ -12,35 +12,21 @@ namespace FoodShareUSA.ViewModels;
 
 public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
 {
-    public static string[] MenuCategories { get; } =
-    [
-        "Bakery",
-        "Beverage",
-        "Dairy",
-        "Meat",
-        "Mix (dry-frozen)",
-        "Prepared/Deli",
-        "Produce"
-    ];
-
-    private readonly IPickupScheduleService pickupScheduleService;
+    private readonly IRestaurantService restaurantService;
     private readonly ICartService cartService;
     private Restaurant? restaurant;
-    private readonly List<RestaurantMenuItem> allMenuItems = [];
     private bool isBusy;
     private string? errorMessage;
     private string? cartMessage;
     private int cartItemCount;
 
-    public RestaurantDetailViewModel(IPickupScheduleService pickupScheduleService, ICartService cartService)
+    public RestaurantDetailViewModel(IRestaurantService restaurantService, ICartService cartService)
     {
-        this.pickupScheduleService = pickupScheduleService;
+        this.restaurantService = restaurantService;
         this.cartService = cartService;
         AddToCartCommand = new AsyncRelayCommand<RestaurantMenuItem?>(AddToCartAsync);
-        ViewCartCommand = new AsyncRelayCommand(ViewCartAsync);
-        DecreaseBananaBoxCommand = new Command<RestaurantMenuItem?>(DecreaseBananaBox);
         DecreaseMenuItemCommand = new Command<RestaurantMenuItem?>(DecreaseMenuItem);
-        cartService.Changed += OnCartChanged;
+        ViewCartCommand = new AsyncRelayCommand(ViewCartAsync);
         OpenMapCommand = new AsyncRelayCommand(OpenMapAsync);
         GoBackCommand = new AsyncRelayCommand(GoBackAsync);
     }
@@ -62,7 +48,7 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
         }
     }
 
-    public string RestaurantName => Restaurant?.Name ?? "Donor details";
+    public string RestaurantName => Restaurant?.Name ?? "Restaurant details";
 
     public string Details => Restaurant?.Description ?? string.Empty;
 
@@ -76,11 +62,11 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
 
     public IAsyncRelayCommand<RestaurantMenuItem?> AddToCartCommand { get; }
 
-    public IAsyncRelayCommand ViewCartCommand { get; }
-
-    public ICommand DecreaseBananaBoxCommand { get; }
-
     public ICommand DecreaseMenuItemCommand { get; }
+
+    public int CartItemCount => cartService.ItemCount;
+
+    public IAsyncRelayCommand ViewCartCommand { get; }
 
     public IAsyncRelayCommand OpenMapCommand { get; }
 
@@ -90,74 +76,6 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
     {
         get => cartMessage;
         private set => SetProperty(ref cartMessage, value);
-    }
-
-    private static Task ViewCartAsync()
-    {
-        return Shell.Current.GoToAsync("//Cart");
-    }
-
-    public int CartItemCount => cartService.ItemCount;
-
-    public int BananaBoxCount => cartService.Items
-        .Where(item => item.RestaurantId == Restaurant?.Id && item.Name == "Banana Box")
-        .Sum(item => item.Quantity);
-
-    public int GetMenuItemQuantity(RestaurantMenuItem? menuItem)
-    {
-        if (menuItem is null || Restaurant is null)
-        {
-            return 0;
-        }
-
-        return cartService.Items.FirstOrDefault(item =>
-            item.RestaurantId == Restaurant.Id && item.MenuItemId == menuItem.Id)?.Quantity ?? 0;
-    }
-
-    private void DecreaseBananaBox(RestaurantMenuItem? item)
-    {
-        if (item is null || Restaurant is null)
-        {
-            return;
-        }
-
-        var cartItem = cartService.Items.FirstOrDefault(cartItem =>
-            cartItem.RestaurantId == Restaurant.Id && cartItem.MenuItemId == item.Id);
-        if (cartItem is not null)
-        {
-            cartService.DecreaseQuantity(cartItem);
-            CartMessage = $"Banana Boxes in cart: {BananaBoxCount}.";
-        }
-    }
-
-    private void DecreaseMenuItem(RestaurantMenuItem? menuItem)
-    {
-        if (menuItem is null || Restaurant is null)
-        {
-            return;
-        }
-
-        var cartItem = cartService.Items.FirstOrDefault(item =>
-            item.RestaurantId == Restaurant.Id && item.MenuItemId == menuItem.Id);
-        if (cartItem is not null)
-        {
-            cartService.DecreaseQuantity(cartItem);
-        }
-    }
-
-    private void OnCartChanged(object? sender, EventArgs e)
-    {
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BananaBoxCount)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CartItemCount)));
-        UpdateMenuItemQuantities();
-    }
-
-    private void UpdateMenuItemQuantities()
-    {
-        foreach (var menuItem in allMenuItems)
-        {
-            menuItem.CartQuantity = GetMenuItemQuantity(menuItem);
-        }
     }
 
     private async Task OpenMapAsync()
@@ -192,6 +110,32 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    public void RefreshCartQuantities()
+    {
+        foreach (var item in Menu)
+        {
+            item.CartQuantity = cartService.Items.FirstOrDefault(cartItem =>
+                cartItem.RestaurantId == Restaurant?.Id && cartItem.MenuItemId == item.Id)?.Quantity ?? 0;
+        }
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CartItemCount)));
+    }
+
+    private void DecreaseMenuItem(RestaurantMenuItem? menuItem)
+    {
+        if (menuItem is null || Restaurant is null)
+        {
+            return;
+        }
+
+        var item = cartService.Items.FirstOrDefault(cartItem =>
+            cartItem.RestaurantId == Restaurant.Id && cartItem.MenuItemId == menuItem.Id);
+        if (item is not null)
+        {
+            cartService.DecreaseQuantity(item);
+            RefreshCartQuantities();
+        }
+    }
+
     private async Task AddToCartAsync(RestaurantMenuItem? menuItem)
     {
         if (menuItem is null || !menuItem.IsAvailable || Restaurant is null)
@@ -202,8 +146,8 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
         var currentRestaurant = cartService.Items.FirstOrDefault()?.RestaurantId;
         if (currentRestaurant is Guid restaurantId && restaurantId != Restaurant.Id)
         {
-            var replaceCart = await Shell.Current.DisplayAlertAsync(
-                "Change donor?",
+            var replaceCart = await Shell.Current.DisplayAlert(
+                "Change restaurant?",
                 $"Your cart contains items from {cartService.Items[0].RestaurantName}. Replace them with items from {Restaurant.Name}?",
                 "Replace cart",
                 "Keep current cart");
@@ -223,15 +167,21 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
                 CartMessage = "Maximum 100 Banana Boxes allowed in the cart.";
                 return;
             }
-
-            CartMessage = $"Banana Boxes in cart: {BananaBoxCount}.";
-            return;
         }
-
-        cartService.Add(menuItem, Restaurant);
+        else
+        {
+            cartService.Add(menuItem, Restaurant);
+        }
+        RefreshCartQuantities();
         cartItemCount = cartService.ItemCount;
-        CartMessage = $"{menuItem.Name} added to cart ({cartItemCount} item{(cartItemCount == 1 ? string.Empty : "s")}).";
-        await Task.CompletedTask;
+        CartMessage = menuItem.IsGardenSalad
+            ? null
+            : $"{menuItem.Name} added to cart ({cartItemCount} item{(cartItemCount == 1 ? string.Empty : "s")}).";
+    }
+
+    private static Task ViewCartAsync()
+    {
+        return Shell.Current.GoToAsync("//Cart");
     }
 
     private static async Task GoBackAsync()
@@ -254,74 +204,36 @@ public sealed class RestaurantDetailViewModel : INotifyPropertyChanged
 
         try
         {
-            Restaurant = await pickupScheduleService.GetRestaurantAsync(restaurantId, cancellationToken);
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BananaBoxCount)));
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CartItemCount)));
+            Restaurant = await restaurantService.GetRestaurantAsync(restaurantId, cancellationToken);
             Menu.Clear();
             MenuSections.Clear();
-            allMenuItems.Clear();
 
             if (Restaurant is null)
             {
-                ErrorMessage = "Donor could not be found.";
+                ErrorMessage = "Restaurant could not be found.";
                 return;
             }
 
-            var menu = await pickupScheduleService.GetMenuAsync(restaurantId, cancellationToken);
-            allMenuItems.AddRange(menu);
-            UpdateMenuItemQuantities();
-            foreach (var menuItem in allMenuItems)
+            var menu = await restaurantService.GetMenuAsync(restaurantId, cancellationToken);
+            foreach (var menuItem in menu)
             {
                 Menu.Add(menuItem);
             }
+            RefreshCartQuantities();
 
-            foreach (var category in MenuCategories)
+            foreach (var section in MenuCategorySection.CreateSections(menu))
             {
-                var section = new MenuCategorySection(category);
-                foreach (var menuItem in allMenuItems.Where(item =>
-                             string.Equals(NormalizeCategory(item.Category), category, StringComparison.OrdinalIgnoreCase)))
-                {
-                    section.Items.Add(menuItem);
-                }
-
-                MenuSections.Add(section);
-            }
-
-            foreach (var group in allMenuItems
-                         .GroupBy(item => NormalizeCategory(item.Category), StringComparer.OrdinalIgnoreCase)
-                         .Where(group => !MenuCategories.Contains(group.Key, StringComparer.OrdinalIgnoreCase)))
-            {
-                var section = new MenuCategorySection(group.Key);
-                foreach (var menuItem in group)
-                {
-                    section.Items.Add(menuItem);
-                }
-
                 MenuSections.Add(section);
             }
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            ErrorMessage = "Donor details could not be loaded. Please try again.";
+            ErrorMessage = "Restaurant details could not be loaded. Please try again.";
         }
         finally
         {
             IsBusy = false;
         }
-    }
-
-    private static string NormalizeCategory(string category)
-    {
-        var trimmedCategory = category.Trim();
-        if (trimmedCategory.Length == 0)
-        {
-            return "Non-Food";
-        }
-
-        return string.Equals(trimmedCategory, "Mix (dry+frozed)", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(trimmedCategory, "Mix (dry + frozen)", StringComparison.OrdinalIgnoreCase)
-            ? "Mix (dry-frozen)"
-            : trimmedCategory;
     }
 
     private bool SetProperty<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)

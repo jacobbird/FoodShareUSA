@@ -12,6 +12,8 @@ public static class DemoDataSeeder
     public const string Password = "Demo123!";
 
     private static readonly Guid MenuItemId = Guid.Parse("20000000-0000-0000-0000-000000000001");
+    private static readonly Guid SeasonalFruitBoxItemId = Guid.Parse("20000000-0000-0000-0000-000000000002");
+    private static readonly Guid VegetableSoupItemId = Guid.Parse("20000000-0000-0000-0000-000000000003");
 
     public static async Task SeedAsync(IServiceProvider services, CancellationToken cancellationToken = default)
     {
@@ -50,24 +52,31 @@ public static class DemoDataSeeder
             }
         }
 
+        var discontinuedMenuItems = await db.MenuItems
+            .Where(item => item.Id == MenuItemId || item.Id == VegetableSoupItemId || item.Id == SeasonalFruitBoxItemId)
+            .ToListAsync(cancellationToken);
+        db.MenuItems.RemoveRange(discontinuedMenuItems);
+
         var menuItems = new[]
         {
-            new MenuCatalogItem { Id = MenuItemId, RestaurantId = restaurantId, Name = "Family Meal Box", Description = "A balanced meal with grains, vegetables, and a daily special.", Price = 12.50m, IsAvailable = true },
-            new MenuCatalogItem { Id = Guid.Parse("20000000-0000-0000-0000-000000000002"), RestaurantId = restaurantId, Name = "Seasonal Fruit Box", Description = "A shareable selection of fresh seasonal fruit.", Price = 8m, IsAvailable = true },
-            new MenuCatalogItem { Id = Guid.Parse("20000000-0000-0000-0000-000000000003"), RestaurantId = restaurantId, Name = "Vegetable Soup", Description = "House-made soup with local vegetables.", Price = 6.50m, IsAvailable = true },
-            new MenuCatalogItem { Id = Guid.Parse("20000000-0000-0000-0000-000000000008"), RestaurantId = restaurantId, Name = "Garden Salad", Description = "Crisp greens with seasonal vegetables and vinaigrette.", Price = 9m, IsAvailable = true },
-            new MenuCatalogItem { Id = Guid.Parse("20000000-0000-0000-0000-000000000004"), RestaurantId = coOpId, Name = "Harvest Bowl", Description = "Brown rice, roasted vegetables, and herb dressing.", Price = 11m, IsAvailable = true },
-            new MenuCatalogItem { Id = Guid.Parse("20000000-0000-0000-0000-000000000005"), RestaurantId = coOpId, Name = "Market Produce Box", Description = "A weekly assortment from nearby farms.", Price = 18m, IsAvailable = true },
-            new MenuCatalogItem { Id = Guid.Parse("20000000-0000-0000-0000-000000000009"), RestaurantId = coOpId, Name = "Lentil Stew", Description = "Slow-simmered lentils with tomatoes and herbs.", Price = 10.50m, IsAvailable = true },
-            new MenuCatalogItem { Id = Guid.Parse("20000000-0000-0000-0000-000000000006"), RestaurantId = bakeryId, Name = "Sourdough Loaf", Description = "Naturally leavened neighborhood sourdough.", Price = 7.50m, IsAvailable = true },
-            new MenuCatalogItem { Id = Guid.Parse("20000000-0000-0000-0000-000000000007"), RestaurantId = bakeryId, Name = "Pastry Assortment", Description = "Six assorted pastries baked this morning.", Price = 14m, IsAvailable = true },
-            new MenuCatalogItem { Id = Guid.Parse("20000000-0000-0000-0000-00000000000a"), RestaurantId = bakeryId, Name = "Seeded Bagel", Description = "Fresh baked bagel with toasted seeds.", Price = 3.50m, IsAvailable = true }
+            new MenuCatalogItem { Id = Guid.Parse("20000000-0000-0000-0000-000000000008"), RestaurantId = restaurantId, Name = "Garden Salad", Description = "Crisp greens with seasonal vegetables and vinaigrette.", Price = 9m, Weight = 40m, Category = "Meat", IsAvailable = true },
+            new MenuCatalogItem { Id = Guid.Parse("20000000-0000-0000-0000-000000000004"), RestaurantId = coOpId, Name = "Harvest Bowl", Description = "Brown rice, roasted vegetables, and herb dressing.", Price = 11m, Weight = 2m, Category = "Prepared/Deli", IsAvailable = true },
+            new MenuCatalogItem { Id = Guid.Parse("20000000-0000-0000-0000-000000000005"), RestaurantId = coOpId, Name = "Market Produce Box", Description = "A weekly assortment from nearby farms.", Price = 18m, Weight = 8m, Category = "Produce", IsAvailable = true },
+            new MenuCatalogItem { Id = Guid.Parse("20000000-0000-0000-0000-000000000009"), RestaurantId = coOpId, Name = "Lentil Stew", Description = "Slow-simmered lentils with tomatoes and herbs.", Price = 10.50m, Weight = 3m, Category = "Prepared/Deli", IsAvailable = true },
+            new MenuCatalogItem { Id = Guid.Parse("20000000-0000-0000-0000-000000000006"), RestaurantId = bakeryId, Name = "Sourdough Loaf", Description = "Naturally leavened neighborhood sourdough.", Price = 7.50m, Weight = 2m, Category = "Bakery", IsAvailable = true },
+            new MenuCatalogItem { Id = Guid.Parse("20000000-0000-0000-0000-000000000007"), RestaurantId = bakeryId, Name = "Pastry Assortment", Description = "Six assorted pastries baked this morning.", Price = 14m, Weight = 3m, Category = "Bakery", IsAvailable = true },
+            new MenuCatalogItem { Id = Guid.Parse("20000000-0000-0000-0000-00000000000a"), RestaurantId = bakeryId, Name = "Seeded Bagel", Description = "Fresh baked bagel with toasted seeds.", Price = 3.50m, Weight = 1m, Category = "Bakery", IsAvailable = true }
         };
         foreach (var menuItem in menuItems)
         {
-            if (!await db.MenuItems.AnyAsync(item => item.Id == menuItem.Id, cancellationToken))
+            var existing = await db.MenuItems.FindAsync([menuItem.Id], cancellationToken);
+            if (existing is null)
             {
                 db.MenuItems.Add(menuItem);
+            }
+            else
+            {
+                db.Entry(existing).CurrentValues.SetValues(menuItem);
             }
         }
 

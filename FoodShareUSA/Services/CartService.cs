@@ -55,7 +55,7 @@ public sealed class CartService : ICartService
                     restaurant.Name,
                     menuItem.Name,
                     menuItem.UnitPrice,
-                    UnitWeight: menuItem.Weight));
+                    UnitWeight: menuItem.UnitWeight));
             }
 
             Persist();
@@ -80,7 +80,7 @@ public sealed class CartService : ICartService
 
             if (existing is null)
             {
-                items.Add(new CartItem(Guid.NewGuid(), restaurant.Id, menuItem.Id, restaurant.Name, menuItem.Name, menuItem.UnitPrice, UnitWeight: menuItem.Weight));
+                items.Add(new CartItem(Guid.NewGuid(), restaurant.Id, menuItem.Id, restaurant.Name, menuItem.Name, menuItem.UnitPrice, UnitWeight: menuItem.UnitWeight));
             }
             else
             {

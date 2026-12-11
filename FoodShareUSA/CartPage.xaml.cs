@@ -16,8 +16,7 @@ public partial class CartPage : ContentPage
             services.GetRequiredService<FoodShareUSA.Services.ICartService>(),
             new CheckoutViewModel(
                 services.GetRequiredService<FoodShareUSA.Services.ICartService>(),
-                services.GetRequiredService<FoodShareUSA.Services.IOrderService>(),
-                services.GetRequiredService<FoodShareUSA.Services.IPickupScheduleService>()));
+                services.GetRequiredService<FoodShareUSA.Services.IOrderService>()));
         BindingContext = ViewModel;
     }
 

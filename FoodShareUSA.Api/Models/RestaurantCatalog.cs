@@ -18,5 +18,7 @@ public sealed record MenuCatalogItem
     public string Name { get; init; } = string.Empty;
     public string Description { get; init; } = string.Empty;
     public decimal Price { get; init; }
+    public decimal Weight { get; init; }
+    public string Category { get; init; } = "Non-Food";
     public bool IsAvailable { get; init; }
 }

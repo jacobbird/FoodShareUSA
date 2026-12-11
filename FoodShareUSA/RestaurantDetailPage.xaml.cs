@@ -15,9 +15,15 @@ public partial class RestaurantDetailPage : ContentPage, IQueryAttributable
             ?? throw new InvalidOperationException("The MAUI service provider is unavailable.");
 
         ViewModel = new RestaurantDetailViewModel(
-            services.GetRequiredService<IPickupScheduleService>(),
+            services.GetRequiredService<IRestaurantService>(),
             services.GetRequiredService<ICartService>());
         BindingContext = ViewModel;
+    }
+
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        ViewModel.RefreshCartQuantities();
     }
 
     public async void ApplyQueryAttributes(IDictionary<string, object> query)
@@ -25,7 +31,7 @@ public partial class RestaurantDetailPage : ContentPage, IQueryAttributable
         if (query.TryGetValue("restaurantId", out var value)
             && Guid.TryParse(value?.ToString(), out var restaurantId))
         {
-            await ViewModel.LoadAsync(restaurantId);
+            await ((RestaurantDetailViewModel)BindingContext).LoadAsync(restaurantId);
         }
     }
 

@@ -2,15 +2,14 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using FoodShareUSA.Api.Models;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace FoodShareUSA.Tests;
 
-public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ApiOrdersIntegrationTests : IClassFixture<ApiWebApplicationFactory>
 {
     private readonly HttpClient client;
 
-    public ApiOrdersIntegrationTests(WebApplicationFactory<Program> factory)
+    public ApiOrdersIntegrationTests(ApiWebApplicationFactory factory)
     {
         client = factory.CreateClient();
     }
@@ -18,7 +17,7 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
     [Fact]
     public async Task PostOrders_ReturnsCreatedLocationAndPersistedOrder()
     {
-        await AuthenticateAsync("User");
+        var accountId = await AuthenticateAsync("User");
         var userId = Guid.NewGuid();
         var request = new CreateOrderRequest(
             userId,
@@ -47,7 +46,8 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
 
         var created = await response.Content.ReadFromJsonAsync<Order>();
         Assert.NotNull(created);
-        Assert.Equal(userId, created.UserId);
+        Assert.Equal(accountId, created.UserId);
+        Assert.NotEqual(userId, created.UserId);
         Assert.Equal(2, created.Items.Count);
         Assert.Equal(29m, created.TotalPrice);
         Assert.Equal(PaymentStatuses.Pending, created.PaymentStatus);
@@ -118,8 +118,7 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
     [Fact]
     public async Task GetUserOrders_ReturnsOrdersForRequestedUser()
     {
-        await AuthenticateAsync("User");
-        var userId = Guid.NewGuid();
+        var userId = await AuthenticateAsync("User");
         var request = new CreateOrderRequest(
             userId,
             [new CreateOrderItemRequest(
@@ -145,7 +144,6 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
     public async Task UpdateOrderStatus_ReturnsUpdatedOrder()
     {
         var restaurantId = await AuthenticateAsync("Restaurant");
-        await AuthenticateAsync("User");
         var userId = Guid.NewGuid();
         var request = new CreateOrderRequest(
             userId,
@@ -161,7 +159,6 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
         var created = await createResponse.Content.ReadFromJsonAsync<Order>();
         Assert.NotNull(created);
 
-        await AuthenticateAsync("Restaurant");
         using var response = await client.PutAsJsonAsync(
             $"/api/orders/{created.Id}/status",
             new UpdateOrderStatusRequest(OrderStatuses.AcceptedByRestaurant));
@@ -176,7 +173,6 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
     public async Task DriverAcceptAndComplete_TransitionsOrderToCompleted()
     {
         var restaurantId = await AuthenticateAsync("Restaurant");
-        await AuthenticateAsync("User");
         var userId = Guid.NewGuid();
         var request = new CreateOrderRequest(
             userId,
@@ -192,7 +188,6 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
         var created = await createResponse.Content.ReadFromJsonAsync<Order>();
         Assert.NotNull(created);
 
-        await AuthenticateAsync("Restaurant");
         using var acceptAtRestaurantResponse = await client.PutAsJsonAsync(
             $"/api/orders/{created.Id}/status",
             new UpdateOrderStatusRequest(OrderStatuses.AcceptedByRestaurant));
@@ -222,7 +217,6 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
     public async Task UpdateOrderStatus_WithInvalidTransition_ReturnsBadRequest()
     {
         var restaurantId = await AuthenticateAsync("Restaurant");
-        await AuthenticateAsync("User");
         var userId = Guid.NewGuid();
         var request = new CreateOrderRequest(
             userId,
@@ -238,7 +232,6 @@ public sealed class ApiOrdersIntegrationTests : IClassFixture<WebApplicationFact
         var created = await createResponse.Content.ReadFromJsonAsync<Order>();
         Assert.NotNull(created);
 
-        await AuthenticateAsync("Restaurant");
         using var response = await client.PutAsJsonAsync(
             $"/api/orders/{created.Id}/status",
             new UpdateOrderStatusRequest(OrderStatuses.InTransit));

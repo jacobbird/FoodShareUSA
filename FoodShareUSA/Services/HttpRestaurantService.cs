@@ -17,19 +17,10 @@ public sealed class HttpRestaurantService(HttpClient httpClient) : IRestaurantSe
 
     public async Task<IReadOnlyList<Restaurant>> GetRestaurantsAsync(CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var restaurants = await httpClient.GetFromJsonAsync<List<Restaurant>>(
-                "restaurants",
-                JsonOptions,
-                cancellationToken);
-
-            return restaurants is { Count: > 0 } ? restaurants : DemoCatalog.Restaurants;
-        }
-        catch (HttpRequestException)
-        {
-            return DemoCatalog.Restaurants;
-        }
+        return await httpClient.GetFromJsonAsync<List<Restaurant>>(
+            "restaurants",
+            JsonOptions,
+            cancellationToken) ?? [];
     }
 
     public Task<Restaurant?> GetRestaurant(Guid id, CancellationToken cancellationToken = default)
@@ -43,7 +34,7 @@ public sealed class HttpRestaurantService(HttpClient httpClient) : IRestaurantSe
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
-            return DemoCatalog.GetRestaurant(id);
+            return null;
         }
 
         response.EnsureSuccessStatusCode();
@@ -59,20 +50,29 @@ public sealed class HttpRestaurantService(HttpClient httpClient) : IRestaurantSe
         Guid restaurantId,
         CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var menu = await httpClient.GetFromJsonAsync<List<RestaurantMenuItem>>(
-                $"restaurants/{restaurantId}/menu",
-                JsonOptions,
-                cancellationToken);
+        var menu = await httpClient.GetFromJsonAsync<List<MenuItemResponse>>(
+            $"restaurants/{restaurantId}/menu",
+            JsonOptions,
+            cancellationToken);
 
-            return menu is { Count: > 0 } ? menu : DemoCatalog.GetMenu(restaurantId);
-        }
-        catch (HttpRequestException)
-        {
-            return DemoCatalog.GetMenu(restaurantId);
-        }
+        return menu?.Select(item => new RestaurantMenuItem(
+            item.Id,
+            item.Name,
+            item.Description,
+            item.Weight,
+            item.Price,
+            item.IsAvailable,
+            item.Category)).ToArray() ?? [];
     }
+
+    private sealed record MenuItemResponse(
+        Guid Id,
+        string Name,
+        string Description,
+        decimal Price,
+        bool IsAvailable,
+        decimal Weight,
+        string Category);
 
     public async Task<Order?> GetOrderAsync(Guid id, CancellationToken cancellationToken = default)
     {

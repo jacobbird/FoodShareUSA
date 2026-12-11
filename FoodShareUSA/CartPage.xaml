@@ -38,7 +38,7 @@
                             <DataTemplate x:DataType="models:CartItem">
                                 <Border Padding="12" Margin="0,0,0,8">
                                     <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4">
-                                        <Label Grid.Row="0" Text="{Binding Name}" FontAttributes="Bold" />
+                                        <Label Grid.Row="0" Text="{Binding DisplayName}" FontAttributes="Bold" />
                                         <Label Grid.Row="0" Grid.Column="1" Text="{Binding TotalPrice, StringFormat='{}{0:C}'}" />
                                         <Label Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding QuantityLabel}" />
                                         <Label Grid.Row="2" Text="{Binding UnitPrice, StringFormat='{}{0:C} each'}" />

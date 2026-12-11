@@ -65,17 +65,17 @@ public sealed record DonorOrderRow(OrderWorkflowDto Order, decimal TotalWeight)
 public sealed class DonorStatusViewModel : INotifyPropertyChanged
 {
     private readonly IOrderWorkflowClient client;
-    private readonly IPickupScheduleService scheduleService;
+    private readonly IRestaurantService restaurantService;
     private bool isBusy;
     private bool filterByDate;
     private DateTime selectedDate = DateTime.Today;
     private string? message;
     private CancellationTokenSource? refreshCancellation;
 
-    public DonorStatusViewModel(IOrderWorkflowClient client, IPickupScheduleService scheduleService)
+    public DonorStatusViewModel(IOrderWorkflowClient client, IRestaurantService restaurantService)
     {
         this.client = client;
-        this.scheduleService = scheduleService;
+        this.restaurantService = restaurantService;
         RefreshCommand = new Command(async () => await LoadAsync());
         AdvanceCommand = new Command<DonorOrderRow>(async row => await AdvanceAsync(row));
         ArrivedCommand = new Command(async () => await AdvanceAsync(CurrentRequest is { CanCheckIn: true } row ? row : null));
@@ -208,19 +208,13 @@ public sealed class DonorStatusViewModel : INotifyPropertyChanged
         var weights = new Dictionary<Guid, decimal>();
         foreach (var donorId in order.Items.Select(item => item.RestaurantId).Distinct())
         {
-            try
+            foreach (var menuItem in await restaurantService.GetMenuAsync(donorId))
             {
-                foreach (var menuItem in await scheduleService.GetMenuAsync(donorId))
-                {
-                    weights[menuItem.Id] = menuItem.Weight;
-                }
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
-            {
+                weights[menuItem.Id] = menuItem.Weight;
             }
         }
 
-        return order.Items.Sum(item => (weights.TryGetValue(item.MenuItemId, out var weight) ? weight : 40m) * item.Quantity);
+        return order.Items.Sum(item => (weights.TryGetValue(item.MenuItemId, out var weight) ? weight : 0m) * item.Quantity);
     }
 
     private void SetProperty<T>(ref T field, T value, [CallerMemberName] string? name = null)

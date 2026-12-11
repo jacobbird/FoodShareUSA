@@ -15,6 +15,7 @@ public sealed class AuthService(
     SignInManager<ApplicationUser> signInManager,
     RoleManager<IdentityRole> roleManager,
     AppDbContext dbContext,
+    ISupabaseAuthClient supabaseAuthClient,
     IConfiguration configuration) : IAuthService
 {
     public async Task<(bool Succeeded, string UserId, string Email, string ConfirmationToken, string[] Errors)> RegisterAsync(
@@ -146,6 +147,112 @@ public sealed class AuthService(
         if (!signIn.Succeeded)
         {
             return null;
+        }
+
+        return await CreateTokensAsync(user, cancellationToken);
+    }
+
+    public async Task<AuthResponse?> LoginWithSupabaseAsync(
+        SupabaseAuthExchangeRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var requestedRoles = (request.Role ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var roles = new List<string>();
+        foreach (var requestedRole in requestedRoles)
+        {
+            var role = requestedRole.ToLowerInvariant() switch
+            {
+                "user" => "User",
+                "restaurant" => "Restaurant",
+                "driver" => "Driver",
+                _ => null
+            };
+            if (role is null)
+            {
+                return null;
+            }
+
+            if (!roles.Contains(role, StringComparer.OrdinalIgnoreCase))
+            {
+                roles.Add(role);
+            }
+        }
+
+        if (roles.Count == 0)
+        {
+            roles.Add("User");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.AccessToken))
+        {
+            return null;
+        }
+
+        var externalUser = await supabaseAuthClient.GetUserAsync(request.AccessToken, cancellationToken);
+        if (externalUser is null)
+        {
+            return null;
+        }
+
+        var user = await userManager.FindByLoginAsync("Supabase", externalUser.Id);
+        if (user is null)
+        {
+            user = await userManager.FindByEmailAsync(externalUser.Email);
+            if (user is not null && !user.EmailConfirmed)
+            {
+                return null;
+            }
+
+            if (user is null)
+            {
+                user = new ApplicationUser
+                {
+                    UserName = externalUser.Email,
+                    Email = externalUser.Email,
+                    EmailConfirmed = true,
+                    DisplayName = externalUser.DisplayName
+                };
+                var createResult = await userManager.CreateAsync(user);
+                if (!createResult.Succeeded)
+                {
+                    throw new InvalidOperationException(string.Join("; ", createResult.Errors.Select(error => error.Description)));
+                }
+            }
+
+            var loginResult = await userManager.AddLoginAsync(
+                user,
+                new UserLoginInfo("Supabase", externalUser.Id, externalUser.Provider));
+            if (!loginResult.Succeeded)
+            {
+                throw new InvalidOperationException(string.Join("; ", loginResult.Errors.Select(error => error.Description)));
+            }
+        }
+
+        foreach (var role in roles)
+        {
+            if (!await roleManager.RoleExistsAsync(role))
+            {
+                var createRole = await roleManager.CreateAsync(new IdentityRole(role));
+                if (!createRole.Succeeded)
+                {
+                    throw new InvalidOperationException(string.Join("; ", createRole.Errors.Select(error => error.Description)));
+                }
+            }
+
+            if (!await userManager.IsInRoleAsync(user, role))
+            {
+                var addRole = await userManager.AddToRoleAsync(user, role);
+                if (!addRole.Succeeded)
+                {
+                    throw new InvalidOperationException(string.Join("; ", addRole.Errors.Select(error => error.Description)));
+                }
+            }
+        }
+
+        if (roles.Contains("Restaurant", StringComparer.OrdinalIgnoreCase))
+        {
+            await CreateDonorCatalogEntryAsync(user, cancellationToken);
         }
 
         return await CreateTokensAsync(user, cancellationToken);

@@ -103,7 +103,7 @@ public sealed class ForgotPasswordViewModel : INotifyPropertyChanged
             Code = resetCode;
             Show("Reset code created and filled in below. Choose a new password.", false);
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
             Show("Could not reach the server. Check your connection and try again.", true);
         }
@@ -146,7 +146,7 @@ public sealed class ForgotPasswordViewModel : INotifyPropertyChanged
         {
             Show(ex.Message, true);
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
             Show("Could not reach the server. Check your connection and try again.", true);
         }

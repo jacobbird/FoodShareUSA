@@ -26,6 +26,39 @@
                     Style="{StaticResource SubHeadline}"
                     SemanticProperties.HeadingLevel="Level2" />
 
+                <Border
+                    Padding="20"
+                    BackgroundColor="#F7FFFFFF"
+                    Stroke="#D9E5D7"
+                    StrokeShape="RoundRectangle 16">
+                    <VerticalStackLayout Spacing="12">
+                        <Label
+                            Text="Get in touch"
+                            FontSize="22"
+                            FontAttributes="Bold" />
+                        <Label Text="Send us a message using your email app." />
+                        <Entry
+                            Placeholder="Your email address"
+                            Keyboard="Email"
+                            Text="{Binding ContactEmail}"
+                            AutomationId="ContactEmail" />
+                        <Editor
+                            Placeholder="How can we help?"
+                            AutoSize="TextChanges"
+                            MinimumHeightRequest="100"
+                            Text="{Binding ContactMessage}"
+                            AutomationId="ContactMessage" />
+                        <Button
+                            Text="Write email"
+                            Command="{Binding SendEmailCommand}"
+                            AutomationId="SendEmail" />
+                        <Label
+                            Text="{Binding EmailStatusMessage}"
+                            IsVisible="{Binding HasEmailStatusMessage}"
+                            FontSize="13" />
+                    </VerticalStackLayout>
+                </Border>
+
                 <Button
                     Text="Schedule a Pickup"
                     Command="{Binding SchedulePickupCommand}" />

@@ -20,6 +20,8 @@ public sealed class RegisterViewModel : INotifyPropertyChanged
     {
         this.authService = authService;
         RegisterCommand = new Command(async () => await RegisterAsync(), () => !IsBusy);
+        GoogleSignInCommand = new Command(async () => await SignInWithProviderAsync("google"), () => !IsBusy);
+        AppleSignInCommand = new Command(async () => await SignInWithProviderAsync("apple"), () => !IsBusy);
         BackToLoginCommand = new Command(async () => await Shell.Current.GoToAsync(".."));
     }
 
@@ -41,7 +43,7 @@ public sealed class RegisterViewModel : INotifyPropertyChanged
         set => SetProperty(ref displayName, value);
     }
 
-    public IReadOnlyList<string> AccountTypes { get; } = ["Food Donor", "Gleaner", "Both"];
+    public string[] AccountTypes { get; } = ["Food Donor", "Gleaner", "Both"];
 
     public string AccountType
     {
@@ -69,11 +71,17 @@ public sealed class RegisterViewModel : INotifyPropertyChanged
             if (SetProperty(ref isBusy, value))
             {
                 ((Command)RegisterCommand).ChangeCanExecute();
+                ((Command)GoogleSignInCommand).ChangeCanExecute();
+                ((Command)AppleSignInCommand).ChangeCanExecute();
             }
         }
     }
 
     public ICommand RegisterCommand { get; }
+
+    public ICommand GoogleSignInCommand { get; }
+
+    public ICommand AppleSignInCommand { get; }
 
     public ICommand BackToLoginCommand { get; }
 
@@ -121,6 +129,58 @@ public sealed class RegisterViewModel : INotifyPropertyChanged
         {
             IsError = true;
             Message = "Could not reach the server. Make sure the API is running and try again.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task SignInWithProviderAsync(string provider)
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        IsError = false;
+        Message = null;
+        try
+        {
+            var role = AccountType switch
+            {
+                "Gleaner" => "Driver",
+                "Both" => "Restaurant,Driver",
+                _ => "Restaurant"
+            };
+            var auth = await authService.LoginWithProviderAsync(provider, role);
+            if (auth is null)
+            {
+                throw new InvalidOperationException("Social sign-in did not return an application session.");
+            }
+
+            await AuthNavigation.NavigateAfterSignInAsync(auth);
+        }
+        catch (InvalidOperationException ex)
+        {
+            IsError = true;
+            Message = ex.Message;
+        }
+        catch (NotSupportedException ex)
+        {
+            IsError = true;
+            Message = ex.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            IsError = true;
+            Message = "Sign-in was cancelled or timed out.";
+        }
+        catch (HttpRequestException)
+        {
+            IsError = true;
+            Message = "Could not reach the sign-in service. Check your connection and try again.";
         }
         finally
         {

@@ -4,9 +4,9 @@
              x:Class="FoodShareUSA.RestaurantListPage"
              Title="Food Donors">
 
-    <Grid Padding="30" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="16">
+    <Grid Padding="15" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" RowSpacing="15">
         <Image
-            Grid.RowSpan="4"
+            Grid.RowSpan="6"
             Source="produce.jpg"
             Aspect="AspectFill"
             Opacity="0.22"
@@ -30,8 +30,45 @@
             IsVisible="{Binding IsBusy}"
             HorizontalOptions="Start" />
 
-        <CollectionView
+        <Border
             Grid.Row="3"
+            x:Name="DonorManagement"
+            IsVisible="False"
+            Margin="15"
+            Padding="15"
+            BackgroundColor="#F2FFFFFF">
+            <VerticalStackLayout Spacing="15">
+                <Label Text="My donor listing" FontAttributes="Bold" FontSize="18" />
+                <Entry x:Name="DonorNameEntry" Placeholder="Donor name" />
+                <Editor x:Name="DonorDescriptionEditor" Placeholder="Description" HeightRequest="80" AutoSize="TextChanges" />
+                <Entry x:Name="DonorAddressEntry" Placeholder="Address" />
+                <Entry x:Name="DonorHoursEntry" Placeholder="Hours" />
+                <Label x:Name="DonorFormStatus" TextColor="Red" />
+                <HorizontalStackLayout Spacing="15">
+                    <Button Text="Save donor listing" Clicked="OnSaveDonorClicked" />
+                    <Button Text="Delete" BackgroundColor="#B71C1C" Clicked="OnDeleteDonorClicked" />
+                </HorizontalStackLayout>
+            </VerticalStackLayout>
+        </Border>
+
+        <Border
+            Grid.Row="4"
+            x:Name="DonorListingPreview"
+            IsVisible="False"
+            Margin="15"
+            Padding="15"
+            BackgroundColor="#F2FFFFFF">
+            <VerticalStackLayout Spacing="15">
+                <Label Text="Saved listing preview" FontAttributes="Bold" FontSize="16" />
+                <Label x:Name="DonorPreviewName" FontAttributes="Bold" FontSize="18" />
+                <Label x:Name="DonorPreviewDescription" />
+                <Label x:Name="DonorPreviewAddress" />
+                <Label x:Name="DonorPreviewHours" />
+            </VerticalStackLayout>
+        </Border>
+
+        <CollectionView
+            Grid.Row="5"
             x:Name="RestaurantsCollection"
             ItemsSource="{Binding Restaurants}"
             SelectionMode="None">
@@ -43,7 +80,7 @@
             </CollectionView.EmptyView>
             <CollectionView.ItemTemplate>
                 <DataTemplate>
-                    <Border Margin="0,0,0,12" Padding="16">
+                    <Border Margin="0,0,0,15" Padding="15">
                         <VerticalStackLayout Spacing="8">
                             <Label
                                 Text="{Binding Name}"

@@ -46,6 +46,48 @@ public sealed class HttpRestaurantService(HttpClient httpClient) : IRestaurantSe
         return GetMenuAsync(restaurantId, cancellationToken);
     }
 
+    public async Task<Restaurant?> GetMyRestaurantAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.GetAsync("api/restaurants/me", cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<Restaurant>(JsonOptions, cancellationToken);
+    }
+
+    public async Task<Restaurant> SaveMyRestaurantAsync(Restaurant restaurant, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PutAsJsonAsync(
+            "api/restaurants/me",
+            new
+            {
+                restaurant.Name,
+                restaurant.Description,
+                restaurant.Address,
+                restaurant.Availability,
+                Latitude = 47.6062,
+                Longitude = -122.3321
+            },
+            JsonOptions,
+            cancellationToken);
+
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<Restaurant>(JsonOptions, cancellationToken)
+            ?? throw new InvalidOperationException("The donor API returned an empty response.");
+    }
+
+    public async Task DeleteMyRestaurantAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.DeleteAsync("api/restaurants/me", cancellationToken);
+        if (response.StatusCode != HttpStatusCode.NoContent && response.StatusCode != HttpStatusCode.NotFound)
+        {
+            response.EnsureSuccessStatusCode();
+        }
+    }
+
     public async Task<IReadOnlyList<RestaurantMenuItem>> GetMenuAsync(
         Guid restaurantId,
         CancellationToken cancellationToken = default)

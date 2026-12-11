@@ -261,7 +261,7 @@ public sealed class SchedulePickupViewModel : INotifyPropertyChanged
 
     private Task NavigateToRestaurantAsync()
     {
-        var route = $"//RestaurantList?restaurantId={SelectedRestaurant!.Id}";
+        var route = $"RestaurantDetail?restaurantId={SelectedRestaurant!.Id}";
         return Shell.Current.GoToAsync(route);
     }
 

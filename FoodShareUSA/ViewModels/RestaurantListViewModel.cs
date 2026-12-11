@@ -77,7 +77,7 @@ public sealed class RestaurantListViewModel : INotifyPropertyChanged
         }
     }
 
-    public async Task LoadAsync(Guid? restaurantId = null, CancellationToken cancellationToken = default)
+    public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
         if (IsBusy)
         {
@@ -90,10 +90,6 @@ public sealed class RestaurantListViewModel : INotifyPropertyChanged
         try
         {
             var restaurants = await restaurantService.GetRestaurantsAsync(cancellationToken);
-            if (restaurantId is Guid selectedId)
-            {
-                restaurants = restaurants.Where(restaurant => restaurant.Id == selectedId).ToArray();
-            }
 
             Restaurants.Clear();
 

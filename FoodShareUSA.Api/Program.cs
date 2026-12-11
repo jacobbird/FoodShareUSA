@@ -152,6 +152,58 @@ app.MapGet("/restaurants/{id:guid}/menu", async (Guid id, RestaurantCatalogServi
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.MapGet("/api/restaurants/me", async (
+    HttpContext httpContext,
+    RestaurantCatalogService catalog,
+    CancellationToken cancellationToken) =>
+{
+    if (!Guid.TryParse(httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var ownerId))
+    {
+        return Results.Unauthorized();
+    }
+
+    var restaurant = await catalog.GetMyRestaurantAsync(ownerId, cancellationToken);
+    return restaurant is null ? Results.NotFound() : Results.Ok(restaurant);
+}).RequireAuthorization("RestaurantPolicy");
+
+app.MapPut("/api/restaurants/me", async (
+    RestaurantCatalogUpdate update,
+    HttpContext httpContext,
+    RestaurantCatalogService catalog,
+    CancellationToken cancellationToken) =>
+{
+    if (!Guid.TryParse(httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var ownerId))
+    {
+        return Results.Unauthorized();
+    }
+
+    if (string.IsNullOrWhiteSpace(update.Name)
+        || string.IsNullOrWhiteSpace(update.Description)
+        || string.IsNullOrWhiteSpace(update.Address)
+        || string.IsNullOrWhiteSpace(update.Availability))
+    {
+        return Results.BadRequest(new { error = "Name, description, address, and availability are required." });
+    }
+
+    return Results.Ok(await catalog.UpsertMyRestaurantAsync(ownerId, update, cancellationToken));
+}).RequireAuthorization("RestaurantPolicy");
+
+app.MapDelete("/api/restaurants/me", async (
+    HttpContext httpContext,
+    RestaurantCatalogService catalog,
+    CancellationToken cancellationToken) =>
+{
+    if (!Guid.TryParse(httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var ownerId))
+    {
+        return Results.Unauthorized();
+    }
+
+    return await catalog.DeleteMyRestaurantAsync(ownerId, cancellationToken)
+        ? Results.NoContent()
+        : Results.NotFound();
+}).RequireAuthorization("RestaurantPolicy");
+
 app.MapHub<OrderHub>("/hubs/orders").RequireAuthorization();
 
 app.MapPost("/api/auth/register", async (RegisterRequest request, IAuthService authService, CancellationToken cancellationToken) =>

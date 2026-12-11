@@ -11,6 +11,17 @@ public sealed record RestaurantCatalog
     public double Longitude { get; init; }
 }
 
+public sealed record RestaurantCatalogUpdate
+{
+    public Guid Id { get; init; }
+    public string Name { get; init; } = string.Empty;
+    public string Description { get; init; } = string.Empty;
+    public string Address { get; init; } = string.Empty;
+    public string Availability { get; init; } = string.Empty;
+    public double Latitude { get; init; }
+    public double Longitude { get; init; }
+}
+
 public sealed record MenuCatalogItem
 {
     public Guid Id { get; init; }

@@ -17,6 +17,12 @@ public interface IRestaurantService
 
     Task<IReadOnlyList<RestaurantMenuItem>> GetMenuAsync(Guid restaurantId, CancellationToken cancellationToken = default);
 
+    Task<Restaurant?> GetMyRestaurantAsync(CancellationToken cancellationToken = default);
+
+    Task<Restaurant> SaveMyRestaurantAsync(Restaurant restaurant, CancellationToken cancellationToken = default);
+
+    Task DeleteMyRestaurantAsync(CancellationToken cancellationToken = default);
+
     Task<Order?> GetOrderAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<Order> CreateOrderAsync(Order order, CancellationToken cancellationToken = default);

@@ -18,8 +18,8 @@ public sealed class MenuQuantityTests
 
         Assert.Equal(80m, item.TotalWeight);
         Assert.Equal("x2 Banana Box | Weight Each: 40 lbs", item.DisplayName);
-        Assert.False(item.ShowWeightSummary);
-        Assert.Equal("x2 banana box | 40lbs per banana box", item.WeightSummary);
+        Assert.True(item.ShowWeightSummary);
+        Assert.Equal("Units: Box | 40 lbs per box | Total: 80 lbs", item.WeightSummary);
         Assert.Equal("Boxes: 2", item.CartQuantityLabel);
     }
 
@@ -42,7 +42,7 @@ public sealed class MenuQuantityTests
         Assert.False(item.CanDecreaseQuantity);
         item.CartQuantity = 3;
         Assert.True(item.CanDecreaseQuantity);
-        Assert.Equal(6m, item.TotalWeight);
+        Assert.Equal(120m, item.TotalWeight);
         Assert.Contains(nameof(MenuItem.CanDecreaseQuantity), changes);
         Assert.Contains(nameof(MenuItem.WeightSummary), changes);
 

@@ -93,8 +93,11 @@ public partial class RestaurantListPage : ContentPage
         }
     }
 
+    private Restaurant? ownRestaurant;
+
     private void UpdateDonorPreview(Restaurant? restaurant)
     {
+        ownRestaurant = restaurant;
         var hasListing = restaurant is not null;
         DonorListingPreview.IsVisible = hasListing;
         if (!hasListing)
@@ -141,6 +144,22 @@ public partial class RestaurantListPage : ContentPage
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
         {
             DonorFormStatus.Text = "Your donor listing could not be deleted.";
+        }
+    }
+
+    private async void OnPreviewMenuClicked(object? sender, EventArgs e)
+    {
+        if (ownRestaurant is not null)
+        {
+            await ((RestaurantListViewModel)BindingContext).SelectRestaurantCommand.ExecuteAsync(ownRestaurant);
+        }
+    }
+
+    private async void OnPreviewMapClicked(object? sender, EventArgs e)
+    {
+        if (ownRestaurant is not null)
+        {
+            await ((RestaurantListViewModel)BindingContext).OpenMapCommand.ExecuteAsync(ownRestaurant);
         }
     }
 

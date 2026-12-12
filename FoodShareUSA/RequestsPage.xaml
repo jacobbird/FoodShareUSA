@@ -10,7 +10,7 @@
     <Grid>
         <Image Source="{local:BucketImage produce.jpg}" Aspect="AspectFill" Opacity="0.22" InputTransparent="True" />
 
-        <ScrollView>
+        <ScrollView VerticalScrollBarVisibility="Always">
             <VerticalStackLayout Padding="16" Spacing="12">
                 <Label Text="Requests" Style="{StaticResource Headline}" />
                 <Label Text="Look up requests by date" FontAttributes="Bold" />

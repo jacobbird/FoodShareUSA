@@ -22,7 +22,7 @@ public sealed class MenuCategorySectionTests
 
         bakery.Items[1].CartQuantity = 3;
         Assert.Equal(3, produce.Items[0].CartQuantity);
-        Assert.Equal("Weight each: 40 lbs | Selected total: 120 lbs", produce.Items[0].WeightSummary);
+        Assert.Equal("Units: Box | 40 lbs per box | Total: 120 lbs", produce.Items[0].WeightSummary);
     }
 
     [Fact]

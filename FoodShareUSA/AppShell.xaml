@@ -32,6 +32,7 @@
         FlyoutItemIsVisible="False" />
 
     <ShellContent x:Name="SchedulePickupTab" Title="Schedule a Pickup" ContentTemplate="{DataTemplate local:SchedulePickupPage}" Route="SchedulePickup" />
+    <ShellContent x:Name="RequestsTab" Title="Requests" ContentTemplate="{DataTemplate local:RequestsPage}" Route="DonorRequests" FlyoutItemIsVisible="False" />
     <ShellContent x:Name="FoodDonorsTab" Title="Food Donors"
         ContentTemplate="{DataTemplate local:RestaurantListPage}"
         Route="RestaurantList" />
@@ -41,8 +42,6 @@
         Title="Cart"
         ContentTemplate="{DataTemplate local:CartPage}"
         Route="Cart" />
-
-    <ShellContent Title="Requests" ContentTemplate="{DataTemplate local:RequestsPage}" Route="DonorRequests" FlyoutItemIsVisible="False" />
 
     <MenuItem x:Name="BecomeDonorItem" Text="Become a Food Donor" Clicked="OnBecomeDonorClicked" />
 
@@ -86,7 +85,6 @@
             <Label x:Name="FindFoodButton" Text="Find Food" FontSize="15" Padding="16,10" BackgroundColor="Transparent"><Label.GestureRecognizers><TapGestureRecognizer Tapped="OnFindFoodClicked" /><PointerGestureRecognizer PointerEntered="OnMenuPointerEntered" PointerExited="OnMenuPointerExited" /></Label.GestureRecognizers></Label>
             <Label x:Name="DonorHeading" Text="FOOD DONOR" FontAttributes="Bold" FontSize="12" Margin="16,0,16,0" IsVisible="False" />
             <BoxView x:Name="DonorDivider" HeightRequest="1" Color="Gray" Margin="12,0" IsVisible="False" />
-            <Label x:Name="RequestsButton" Text="Requests" FontSize="15" Padding="16,10" IsVisible="False" BackgroundColor="Transparent"><Label.GestureRecognizers><TapGestureRecognizer Tapped="OnRequestsClicked" /><PointerGestureRecognizer PointerEntered="OnMenuPointerEntered" PointerExited="OnMenuPointerExited" /></Label.GestureRecognizers></Label>
         </VerticalStackLayout>
     </Shell.FlyoutHeader>
 

@@ -10,7 +10,7 @@ public sealed record CartItem(
     int Quantity = 1,
     decimal UnitWeight = 40m)
 {
-    public decimal EffectiveUnitWeight => string.Equals(Name, "Banana Box", StringComparison.OrdinalIgnoreCase) ? 40m : UnitWeight;
+    public decimal EffectiveUnitWeight => MenuItem.PoundsPerBox;
 
     public string DisplayName => string.Equals(Name, "Garden Salad", StringComparison.OrdinalIgnoreCase)
         ? "Bakery"
@@ -20,9 +20,7 @@ public sealed record CartItem(
 
     public decimal TotalWeight => EffectiveUnitWeight * Quantity;
 
-    public string WeightLabel => string.Equals(Name, "Banana Box", StringComparison.OrdinalIgnoreCase)
-        ? $"40 lbs per box | Total: {TotalWeight:0.##} lbs"
-        : $"Weight: {EffectiveUnitWeight:0.##} lbs each | Total: {TotalWeight:0.##} lbs";
+    public string WeightLabel => $"40 lbs per box | Total: {TotalWeight:0.##} lbs";
 
     public string QuantityLabel => string.Equals(Name, "Banana Box", StringComparison.OrdinalIgnoreCase)
         ? $"Boxes: {Quantity}"

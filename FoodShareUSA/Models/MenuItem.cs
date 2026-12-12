@@ -46,13 +46,15 @@ public sealed record MenuItem(
 
     public string QuantityUnitLabel => IsBananaBox ? "Boxes" : "Quantity";
 
-    public decimal UnitWeight => IsBananaBox ? 40m : Weight;
+    public const decimal PoundsPerBox = 40m;
+
+        public decimal UnitWeight => PoundsPerBox;
 
     public string DisplayName => IsBananaBox
         ? $"x{CartQuantity} Banana Box | Weight Each: 40 lbs"
         : Name;
 
-    public bool ShowWeightSummary => !IsBananaBox;
+    public bool ShowWeightSummary => true;
 
     public int CartQuantity
     {
@@ -77,9 +79,7 @@ public sealed record MenuItem(
 
     public decimal TotalWeight => UnitWeight * CartQuantity;
 
-    public string WeightSummary => IsBananaBox
-        ? $"x{CartQuantity} banana box | 40lbs per banana box"
-        : $"Weight each: {UnitWeight:0.##} lbs | Selected total: {TotalWeight:0.##} lbs";
+    public string WeightSummary => $"Units: Box | 40 lbs per box | Total: {TotalWeight:0.##} lbs";
 
     public string CartQuantityLabel => IsBananaBox
         ? $"Boxes: {CartQuantity}"

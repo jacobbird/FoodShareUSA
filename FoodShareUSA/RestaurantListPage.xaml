@@ -5,13 +5,14 @@
              x:Class="FoodShareUSA.RestaurantListPage"
              Title="Food Donors">
 
-    <Grid Padding="15" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" RowSpacing="15">
-        <Image
-            Grid.RowSpan="6"
-            Source="{local:BucketImage produce.jpg}"
-            Aspect="AspectFill"
-            Opacity="0.22"
-            InputTransparent="True" />
+    <Grid>
+    <Image
+        Source="{local:BucketImage produce.jpg}"
+        Aspect="AspectFill"
+        Opacity="0.22"
+        InputTransparent="True" />
+    <ScrollView VerticalScrollBarVisibility="Always">
+    <Grid Padding="15" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="15">
 
         <Label
             Grid.Row="0"
@@ -39,11 +40,31 @@
             Padding="15"
             BackgroundColor="#F2FFFFFF">
             <VerticalStackLayout Spacing="15">
-                <Label Text="My donor listing" FontAttributes="Bold" FontSize="18" />
-                <Entry x:Name="DonorNameEntry" Placeholder="Donor name" />
-                <Editor x:Name="DonorDescriptionEditor" Placeholder="Description" HeightRequest="80" AutoSize="TextChanges" />
-                <Entry x:Name="DonorAddressEntry" Placeholder="Address" />
-                <Entry x:Name="DonorHoursEntry" Placeholder="Hours" />
+                <Label Text="Donor Details" FontAttributes="Bold" FontSize="18" />
+                <Border Stroke="#9E9E9E" StrokeThickness="1" Padding="12" BackgroundColor="#FFFFFF">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Name" FontAttributes="Bold" />
+                        <Entry x:Name="DonorNameEntry" Placeholder="Donor name" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Stroke="#9E9E9E" StrokeThickness="1" Padding="12" BackgroundColor="#FFFFFF">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Description" FontAttributes="Bold" />
+                        <Editor x:Name="DonorDescriptionEditor" Placeholder="Description" HeightRequest="80" AutoSize="TextChanges" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Stroke="#9E9E9E" StrokeThickness="1" Padding="12" BackgroundColor="#FFFFFF">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Address" FontAttributes="Bold" />
+                        <Entry x:Name="DonorAddressEntry" Placeholder="Address" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Stroke="#9E9E9E" StrokeThickness="1" Padding="12" BackgroundColor="#FFFFFF">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Hours" FontAttributes="Bold" />
+                        <Entry x:Name="DonorHoursEntry" Placeholder="Hours" />
+                    </VerticalStackLayout>
+                </Border>
                 <Label x:Name="DonorFormStatus" TextColor="Red" />
                 <HorizontalStackLayout Spacing="15">
                     <Button Text="Save donor listing" Clicked="OnSaveDonorClicked" />
@@ -65,11 +86,17 @@
                 <Label x:Name="DonorPreviewDescription" />
                 <Label x:Name="DonorPreviewAddress" />
                 <Label x:Name="DonorPreviewHours" />
+                <HorizontalStackLayout Spacing="10">
+                    <Button Text="Delete" BackgroundColor="#B71C1C" Clicked="OnDeleteDonorClicked" />
+                    <Button Text="Menu" Clicked="OnPreviewMenuClicked" />
+                    <Button Text="Map" Clicked="OnPreviewMapClicked" />
+                </HorizontalStackLayout>
             </VerticalStackLayout>
         </Border>
 
         <CollectionView
             Grid.Row="5"
+            VerticalScrollBarVisibility="Always"
             x:Name="RestaurantsCollection"
             ItemsSource="{Binding Restaurants}"
             SelectionMode="None">
@@ -104,6 +131,8 @@
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
+    </Grid>
+    </ScrollView>
     </Grid>
 
 </ContentPage>

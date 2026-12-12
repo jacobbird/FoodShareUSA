@@ -15,7 +15,7 @@
             <Label Text="Tap an organization to visit its website." />
         </VerticalStackLayout>
 
-        <ScrollView Grid.Row="1">
+        <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Always">
             <VerticalStackLayout Padding="16,16,16,24" Spacing="12">
             <FlexLayout BindableLayout.ItemsSource="{Binding GroupA}" Wrap="Wrap" JustifyContent="Center" Margin="0,4">
                 <BindableLayout.ItemTemplate>

@@ -4,7 +4,7 @@
              xmlns:vm="clr-namespace:FoodShareUSA.ViewModels"
              x:Class="FoodShareUSA.SchedulePickupPage"
              Title="Schedule a Pickup">
-    <ScrollView>
+    <ScrollView VerticalScrollBarVisibility="Always">
         <VerticalStackLayout Margin="25" Spacing="16">
             <Label Text="Schedule a Pickup" Style="{StaticResource Headline}" />
             <Label Text="Choose how often you would like to arrange pickups." Style="{StaticResource SubHeadline}" />

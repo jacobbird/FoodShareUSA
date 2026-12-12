@@ -27,7 +27,6 @@ namespace FoodShareUSA
             var selected = Color.FromRgba(128, 128, 128, 64);
             SupportersButton.BackgroundColor = location.Contains("Supporters") ? selected : Colors.Transparent;
             LoginButton.BackgroundColor = location.Contains("Login") ? selected : Colors.Transparent;
-            RequestsButton.BackgroundColor = location.Contains("DonorRequests") ? selected : Colors.Transparent;
             GleanerRequestsButton.BackgroundColor = location.Contains("GleanerRequests") ? selected : Colors.Transparent;
             BecomeGleanerButton.BackgroundColor = location.Contains("Register") ? selected : Colors.Transparent;
         }
@@ -123,13 +122,6 @@ namespace FoodShareUSA
             await GoToAsync("//Supporters");
         }
 
-        private async void OnRequestsClicked(object? sender, EventArgs e)
-        {
-            FlyoutIsPresented = false;
-            await GoToAsync("//DonorRequests");
-        }
-
-
         private async void OnGleanerRequestsClicked(object? sender, EventArgs e)
         {
             FlyoutIsPresented = false;
@@ -210,7 +202,7 @@ namespace FoodShareUSA
             GleanerDivider.IsVisible = signedIn;
             HomeTab.FlyoutItemIsVisible = signedIn;
             GleanerRequestsButton.IsVisible = hasDriver || hasDonor;
-            RequestsButton.IsVisible = hasDonor;
+            RequestsTab.FlyoutItemIsVisible = hasDonor;
             ShowDonorCredentialsButton.IsVisible = hasDonor;
             ShowGleanerCredentialsButton.IsVisible = hasDriver;
             SignOutButton.IsVisible = signedIn;

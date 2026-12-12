@@ -37,7 +37,7 @@
         <Label Padding="0" Margin="0" TextColor="Black" Grid.Row="0" Text="{Binding RestaurantName}" Style="{StaticResource Headline}" SemanticProperties.HeadingLevel="Level1" />
         <ActivityIndicator Grid.Row="1" IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HorizontalOptions="Start" />
         <BoxView Grid.Row="2" Color="#76FFFFFF" InputTransparent="True" />
-        <CollectionView Grid.Row="2" Margin="0,-3,0,0" ItemsSource="{Binding MenuSections}" SelectionMode="None">
+        <CollectionView VerticalScrollBarVisibility="Always" Grid.Row="2" Margin="0,-3,0,0" ItemsSource="{Binding MenuSections}" SelectionMode="None">
             <CollectionView.Header>
                 <VerticalStackLayout Padding="16,0,16,0" Spacing="0">
                     <Label Padding="0" Margin="0,4,0,0" TextColor="Black" Text="Cart" FontSize="12" FontAttributes="Bold" />
@@ -58,15 +58,14 @@
             </CollectionView.Header>
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="models:MenuCategorySection">
-                    <Border Margin="5,5,5,0" Padding="0" StrokeThickness="0" StrokeShape="RoundRectangle 8"><VerticalStackLayout Padding="16,0,16,0" Spacing="10">
+                    <Border Margin="5,5,5,0" Padding="0" Stroke="#9E9E9E" StrokeThickness="1" BackgroundColor="#CCFFFFFF" StrokeShape="RoundRectangle 8"><VerticalStackLayout Padding="16,0,16,0" Spacing="10">
+                        <Label Padding="8,10" Margin="3" TextColor="Black" Text="{Binding Name}" Style="{StaticResource SubHeadline}" FontAttributes="Bold" />
+                        <Image HeightRequest="400" HorizontalOptions="Fill" Aspect="AspectFill" Source="{Binding Image, Converter={StaticResource BucketImageConverter}}" />
                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding Items}" Spacing="6">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="models:MenuItem">
-                                    <Grid Padding="12,6" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4">
-                                        <Border Grid.RowSpan="3" Grid.ColumnSpan="2" Margin="10" StrokeShape="RoundRectangle 8" Stroke="White" StrokeThickness="8" Padding="0" InputTransparent="True">
-                                            <Image Source="{Binding Source={RelativeSource AncestorType={x:Type models:MenuCategorySection}}, Path=Image, x:DataType=models:MenuCategorySection, Converter={StaticResource BucketImageConverter}}" Aspect="AspectFill" Opacity="0.63" />
-                                        </Border>
-                                        <Label Padding="8,2" BackgroundColor="#FFFFFFFF" Margin="3" TextColor="Black" Grid.Row="0" Text="{Binding DisplayName}" Style="{StaticResource SmallBakeryDairyTextStyle}" FontAttributes="Bold">
+                                    <Grid Padding="12,6" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4">
+                                        <Label Padding="8,2" BackgroundColor="#FFFFFFFF" Margin="3" TextColor="Black" Grid.Row="0" Grid.ColumnSpan="2" Text="{Binding DisplayName}" Style="{StaticResource SmallBakeryDairyTextStyle}" FontAttributes="Bold">
                                             <Label.Triggers>
                                                 <MultiTrigger TargetType="Label">
                                                     <MultiTrigger.Conditions>
@@ -126,13 +125,13 @@
                                                 </MultiTrigger>
                                             </Label.Triggers>
                                         </Label>
-                                        <Grid Grid.Row="0" Grid.Column="1" ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="6" BackgroundColor="White" Margin="15">
+                                        <Grid Grid.Row="1" Grid.ColumnSpan="2" HorizontalOptions="Center" ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="6" BackgroundColor="White" Margin="6">
                                             <Button Text="−" Style="{StaticResource ProduceDairyQuantityButtonStyle}" Command="{Binding Source={RelativeSource AncestorType={x:Type local:RestaurantDetailPage}}, Path=ViewModel.DecreaseMenuItemCommand, x:DataType=local:RestaurantDetailPage}" CommandParameter="{Binding .}" />
                                             <Label Padding="8,2" BackgroundColor="#FFFFFFFF" Margin="3" TextColor="Black" Grid.Column="1" Text="{Binding CartQuantity}" VerticalOptions="Center" />
                                             <Button Grid.Column="2" Text="+" Style="{StaticResource ProduceDairyQuantityButtonStyle}" Command="{Binding Source={RelativeSource AncestorType={x:Type local:RestaurantDetailPage}}, Path=ViewModel.AddToCartCommand, x:DataType=local:RestaurantDetailPage}" CommandParameter="{Binding .}" />
                                         </Grid>
-                                        <Label Padding="8,2" BackgroundColor="#FFFFFFFF" Margin="3,143,3,3" TextColor="Black" Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding WeightSummary}" IsVisible="{Binding ShowWeightSummary}" Style="{StaticResource SmallBakeryDairyTextStyle}" />
-                                        <Label Padding="8,2" BackgroundColor="#FFFFFFFF" Margin="3" TextColor="Black" Grid.Row="2" Grid.ColumnSpan="2" MinimumHeightRequest="50" Text="{Binding Description}" Style="{StaticResource SmallBakeryDairyTextStyle}" />
+                                        <Label Padding="8,2" BackgroundColor="#FFFFFFFF" Margin="3" TextColor="Black" Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding WeightSummary}" IsVisible="{Binding ShowWeightSummary}" Style="{StaticResource SmallBakeryDairyTextStyle}" />
+                                        <Label Padding="8,2" BackgroundColor="#FFFFFFFF" Margin="3" TextColor="Black" Grid.Row="3" Grid.ColumnSpan="2" MinimumHeightRequest="50" Text="{Binding Description}" Style="{StaticResource SmallBakeryDairyTextStyle}" />
                                     </Grid>
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>

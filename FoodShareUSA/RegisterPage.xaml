@@ -13,7 +13,7 @@
             Opacity="0.22"
             InputTransparent="True" />
 
-        <ScrollView>
+        <ScrollView VerticalScrollBarVisibility="Always">
             <VerticalStackLayout
                 Margin="25"
                 Spacing="16"

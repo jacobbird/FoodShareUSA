@@ -11,6 +11,7 @@ namespace FoodShareUSA
         {
             var builder = MauiApp.CreateBuilder();
             builder.Configuration.AddJsonFile("appsettings.json", optional: true, reloadOnChange: false);
+            SupabaseImages.Configure(builder.Configuration);
 
             builder
                 .UseMauiApp<App>()

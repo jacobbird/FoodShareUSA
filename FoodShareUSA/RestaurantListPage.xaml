@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+                          xmlns:local="clr-namespace:FoodShareUSA"
              x:Class="FoodShareUSA.RestaurantListPage"
              Title="Food Donors">
 
     <Grid Padding="15" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" RowSpacing="15">
         <Image
             Grid.RowSpan="6"
-            Source="produce.jpg"
+            Source="{local:BucketImage produce.jpg}"
             Aspect="AspectFill"
             Opacity="0.22"
             InputTransparent="True" />

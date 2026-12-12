@@ -6,6 +6,7 @@
     <Application.Resources>
         <ResourceDictionary>
             <local:InverseBoolConverter x:Key="InverseBoolConverter" />
+            <local:BucketImageConverter x:Key="BucketImageConverter" />
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Resources/Styles/Colors.xaml" />
                 <ResourceDictionary Source="Resources/Styles/Styles.xaml" />

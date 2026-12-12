@@ -8,7 +8,7 @@
     Title="Food Donations Supporters">
 
     <Grid RowDefinitions="Auto,*">
-        <Image Grid.RowSpan="2" Source="produce.jpg" Aspect="AspectFill" Opacity="0.22" InputTransparent="True" />
+        <Image Grid.RowSpan="2" Source="{local:BucketImage produce.jpg}" Aspect="AspectFill" Opacity="0.22" InputTransparent="True" />
 
         <VerticalStackLayout Padding="16" Spacing="2">
             <Label Text="Food Donations Supporters" Style="{StaticResource Headline}" />
@@ -21,7 +21,7 @@
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="local:Supporter">
                         <Border Padding="0" StrokeThickness="0" StrokeShape="RoundRectangle 8" WidthRequest="60" HeightRequest="60" Margin="5">
-                            <Image Source="{Binding Image}" Aspect="AspectFill" WidthRequest="60" HeightRequest="60"
+                            <Image Source="{Binding Image, Converter={StaticResource BucketImageConverter}}" Aspect="AspectFill" WidthRequest="60" HeightRequest="60"
                                    SemanticProperties.Description="{Binding Name}" />
                             <Border.GestureRecognizers>
                                 <TapGestureRecognizer
@@ -46,7 +46,7 @@
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="local:Supporter">
                         <Border Padding="0" StrokeThickness="0" StrokeShape="RoundRectangle 8" WidthRequest="60" HeightRequest="60" Margin="5">
-                            <Image Source="{Binding Image}" Aspect="AspectFill" WidthRequest="60" HeightRequest="60"
+                            <Image Source="{Binding Image, Converter={StaticResource BucketImageConverter}}" Aspect="AspectFill" WidthRequest="60" HeightRequest="60"
                                    SemanticProperties.Description="{Binding Name}" />
                             <Border.GestureRecognizers>
                                 <TapGestureRecognizer
@@ -71,7 +71,7 @@
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="local:Supporter">
                         <Border Padding="0" StrokeThickness="0" StrokeShape="RoundRectangle 8" WidthRequest="60" HeightRequest="60" Margin="5">
-                            <Image Source="{Binding Image}" Aspect="AspectFill" WidthRequest="60" HeightRequest="60"
+                            <Image Source="{Binding Image, Converter={StaticResource BucketImageConverter}}" Aspect="AspectFill" WidthRequest="60" HeightRequest="60"
                                    SemanticProperties.Description="{Binding Name}" />
                             <Border.GestureRecognizers>
                                 <TapGestureRecognizer

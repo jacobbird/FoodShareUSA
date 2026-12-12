@@ -8,7 +8,10 @@ using Azure.Identity;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.IdentityModel.Tokens;
+using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 var keyVaultName = builder.Configuration["KeyVaultName"];
@@ -126,7 +129,20 @@ await using (var scope = app.Services.CreateAsyncScope())
     }
     else
     {
-        await dbContext.Database.EnsureCreatedAsync();
+        // EnsureCreated skips table creation when the database already has tables (Supabase ships its own).
+        var databaseCreator = dbContext.GetService<IRelationalDatabaseCreator>();
+        if (!await databaseCreator.ExistsAsync())
+        {
+            await databaseCreator.CreateAsync();
+        }
+
+        try
+        {
+            await databaseCreator.CreateTablesAsync();
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.DuplicateTable)
+        {
+        }
     }
 
     if (app.Environment.IsDevelopment() && builder.Configuration.GetValue("DemoData:Enabled", true))

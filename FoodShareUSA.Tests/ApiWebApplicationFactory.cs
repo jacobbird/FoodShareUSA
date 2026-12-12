@@ -8,6 +8,14 @@ public sealed class ApiWebApplicationFactory : WebApplicationFactory<Program>
 {
     private readonly string databasePath = Path.Combine(Path.GetTempPath(), $"FoodShareUSA-tests-{Guid.NewGuid():N}.db");
 
+    public ApiWebApplicationFactory()
+    {
+        // Program.cs reads the signing key while building the host, before ConfigureWebHost overrides apply.
+        Environment.SetEnvironmentVariable(
+            "Auth__SigningKey",
+            Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48)));
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureAppConfiguration((_, configuration) =>

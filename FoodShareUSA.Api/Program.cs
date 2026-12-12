@@ -4,24 +4,27 @@ using FoodShareUSA.Api.Repositories;
 using FoodShareUSA.Api.Services;
 using FoodShareUSA.Api.Hubs;
 using System.Text;
+using Azure.Identity;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
-var signingKey = builder.Configuration["Auth:SigningKey"];
-if (string.IsNullOrWhiteSpace(signingKey) && builder.Environment.IsDevelopment())
+var keyVaultName = builder.Configuration["KeyVaultName"];
+if (!string.IsNullOrWhiteSpace(keyVaultName))
 {
-    signingKey = "FoodShareUSA-Dev-Only-Replace-With-Strong-Key-12345";
+    builder.Configuration.AddAzureKeyVault(
+        new Uri($"https://{keyVaultName}.vault.azure.net/"),
+        new DefaultAzureCredential());
 }
 
+var signingKey = builder.Configuration["Auth:SigningKey"];
 if (string.IsNullOrWhiteSpace(signingKey) || Encoding.UTF8.GetByteCount(signingKey) < 32)
 {
     throw new InvalidOperationException("Auth:SigningKey must be configured with at least 32 bytes before the API can start.");
 }
 
-builder.Configuration["Auth:SigningKey"] = signingKey;
 var issuer = builder.Configuration["Auth:Issuer"] ?? "FoodShareUSA.Api";
 var audience = builder.Configuration["Auth:Audience"] ?? "FoodShareUSA.Client";
 var databaseProvider = builder.Configuration["Database:Provider"]
